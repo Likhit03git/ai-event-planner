@@ -2,9 +2,10 @@ import { Type, type Schema } from '@google/genai';
 import type { EventInput } from '../schemas/eventInput.js';
 import { MastermindOutputSchema, type MastermindOutput } from '../schemas/plan.js';
 import type { AiCaller } from '../services/geminiClient.js';
-import { serializeUserEventData } from './promptData.js';
+import { buildAgentPrompt } from './promptData.js';
 
-const MASTERMIND_SYSTEM_PROMPT = `You are Mastermind, the lead strategist of an Indian event-planning team.
+/** System instruction governing the Mastermind planning-decomposition agent. */
+export const MASTERMIND_SYSTEM_PROMPT = `You are Mastermind, the lead strategist of an Indian event-planning team.
 Your job is to decompose event planning into 4 to 9 concrete, ordered steps for your teammate Workhorse.
 Rules:
 1. Every step must target exactly one section: "schedule", "budget", or "checklist".
@@ -32,15 +33,18 @@ const MASTERMIND_RESPONSE_SCHEMA: Schema = {
   required: ['steps'],
 };
 
+/**
+ * Invokes Mastermind to break an event request into ordered section-specific steps for Workhorse.
+ */
 export async function runMastermind(
   ai: AiCaller,
   input: EventInput,
   signal?: AbortSignal
 ): Promise<MastermindOutput> {
-  const userContent = [
+  const userContent = buildAgentPrompt(
     'Break down the event planning task into execution steps for Workhorse.',
-    serializeUserEventData(input),
-  ].join('\n\n');
+    input
+  );
 
   return ai.generateStructured({
     agentName: 'Mastermind',

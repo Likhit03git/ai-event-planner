@@ -11,9 +11,10 @@ import {
   type WorkhorseOutput,
 } from '../schemas/plan.js';
 import type { AiCaller } from '../services/geminiClient.js';
-import { serializeUserEventData } from './promptData.js';
+import { buildAgentPrompt } from './promptData.js';
 
-const WORKHORSE_SYSTEM_PROMPT = `You are Workhorse, a practical, detail-oriented Indian event execution planner.
+/** System instruction governing the Workhorse plan-generation and targeted-fix agent. */
+export const WORKHORSE_SYSTEM_PROMPT = `You are Workhorse, a practical, detail-oriented Indian event execution planner.
 Complete all assigned Mastermind steps in a single response with realistic Indian INR costs, realistic timing, and actionable prep tasks.
 
 Strict requirements:
@@ -85,31 +86,25 @@ const CHECKLIST_ITEM_SCHEMA: Schema = {
   required: ['id', 'task', 'category', 'dueBefore', 'owner', 'relatedScheduleId'],
 };
 
+const SECTION_SCHEMA_MAP: Record<PlanSection, Schema> = {
+  schedule: { type: Type.ARRAY, items: SCHEDULE_ITEM_SCHEMA },
+  budget: { type: Type.ARRAY, items: BUDGET_ITEM_SCHEMA },
+  checklist: { type: Type.ARRAY, items: CHECKLIST_ITEM_SCHEMA },
+};
+
 const WORKHORSE_FULL_SCHEMA: Schema = {
   type: Type.OBJECT,
-  properties: {
-    schedule: { type: Type.ARRAY, items: SCHEDULE_ITEM_SCHEMA },
-    budget: { type: Type.ARRAY, items: BUDGET_ITEM_SCHEMA },
-    checklist: { type: Type.ARRAY, items: CHECKLIST_ITEM_SCHEMA },
-  },
+  properties: SECTION_SCHEMA_MAP,
   required: ['schedule', 'budget', 'checklist'],
 };
 
-function buildSectionFixSchema(sections: PlanSection[]): Schema {
+function buildSectionFixSchema(sections: readonly PlanSection[]): Schema {
   const properties: Record<string, Schema> = {};
   const required: string[] = [];
 
-  if (sections.includes('schedule')) {
-    properties.schedule = { type: Type.ARRAY, items: SCHEDULE_ITEM_SCHEMA };
-    required.push('schedule');
-  }
-  if (sections.includes('budget')) {
-    properties.budget = { type: Type.ARRAY, items: BUDGET_ITEM_SCHEMA };
-    required.push('budget');
-  }
-  if (sections.includes('checklist')) {
-    properties.checklist = { type: Type.ARRAY, items: CHECKLIST_ITEM_SCHEMA };
-    required.push('checklist');
+  for (const section of sections) {
+    properties[section] = SECTION_SCHEMA_MAP[section];
+    required.push(section);
   }
 
   return {
@@ -119,18 +114,20 @@ function buildSectionFixSchema(sections: PlanSection[]): Schema {
   };
 }
 
+/**
+ * Invokes Workhorse to execute all Mastermind steps in a single structured model call.
+ */
 export async function runWorkhorse(
   ai: AiCaller,
   input: EventInput,
   mastermind: MastermindOutput,
   signal?: AbortSignal
 ): Promise<WorkhorseOutput> {
-  const userContent = [
+  const userContent = buildAgentPrompt(
     'Complete all Mastermind steps below to produce the full schedule, budget, and checklist.',
-    serializeUserEventData(input),
-    'Mastermind steps:',
-    JSON.stringify(mastermind.steps, null, 2),
-  ].join('\n\n');
+    input,
+    [{ label: 'Mastermind steps', value: mastermind.steps }]
+  );
 
   return ai.generateStructured({
     agentName: 'Workhorse',
@@ -143,6 +140,9 @@ export async function runWorkhorse(
   });
 }
 
+/**
+ * Invokes Workhorse in targeted repair mode to revise only sections flagged by validators or Devil's Advocate.
+ */
 export async function runWorkhorseFix(
   ai: AiCaller,
   input: EventInput,
@@ -159,16 +159,15 @@ export async function runWorkhorseFix(
     (i) => (i.severity === 'high' || i.severity === 'medium') && sectionsToFix.includes(i.section)
   );
 
-  const userContent = [
+  const userContent = buildAgentPrompt(
     `Fix ONLY these sections: ${sectionsToFix.join(', ')}. Leave untouched sections intact by keeping IDs consistent (e.g., checklist relatedScheduleId values must still match schedule ids).`,
-    serializeUserEventData(input),
-    'Current plan (for full context):',
-    JSON.stringify(currentPlan, null, 2),
-    'Validator errors to resolve:',
-    JSON.stringify(relevantErrors, null, 2),
-    "Devil's Advocate high/medium issues to resolve:",
-    JSON.stringify(relevantIssues, null, 2),
-  ].join('\n\n');
+    input,
+    [
+      { label: 'Current plan (for full context)', value: currentPlan },
+      { label: 'Validator errors to resolve', value: relevantErrors },
+      { label: "Devil's Advocate high/medium issues to resolve", value: relevantIssues },
+    ]
+  );
 
   return ai.generateStructured({
     agentName: 'Workhorse (Fix)',

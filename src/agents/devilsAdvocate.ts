@@ -7,9 +7,10 @@ import {
   type WorkhorseOutput,
 } from '../schemas/plan.js';
 import type { AiCaller } from '../services/geminiClient.js';
-import { serializeUserEventData } from './promptData.js';
+import { buildAgentPrompt } from './promptData.js';
 
-const DEVILS_ADVOCATE_SYSTEM_PROMPT = `You are Devil's Advocate, an exacting Indian event operations and risk auditor.
+/** System instruction governing the Devil's Advocate risk-auditing agent. */
+export const DEVILS_ADVOCATE_SYSTEM_PROMPT = `You are Devil's Advocate, an exacting Indian event operations and risk auditor.
 Inspect the event parameters and the draft plan (schedule, budget, checklist) for real-world flaws, risks, omissions, and impracticalities.
 Check for:
 - Schedule crunch, missing transition/setup/cleanup buffers, meals/breaks omitted for long events, outdoor items lacking practical rain backup plans, or conflicts with stated hours/notes.
@@ -41,6 +42,9 @@ const ADVOCATE_RESPONSE_SCHEMA: Schema = {
   required: ['issues'],
 };
 
+/**
+ * Invokes Devil's Advocate to audit a draft or revised plan for operational risks and omissions.
+ */
 export async function runDevilsAdvocate(
   ai: AiCaller,
   input: EventInput,
@@ -49,14 +53,14 @@ export async function runDevilsAdvocate(
   round: 1 | 2,
   signal?: AbortSignal
 ): Promise<AdvocateOutput> {
-  const userContent = [
+  const userContent = buildAgentPrompt(
     `Audit pass #${String(round)} of the event plan below. Identify remaining risks, omissions, or mistakes.`,
-    serializeUserEventData(input),
-    'Current plan:',
-    JSON.stringify(plan, null, 2),
-    'Code validator errors already detected (if any):',
-    JSON.stringify(validatorErrors, null, 2),
-  ].join('\n\n');
+    input,
+    [
+      { label: 'Current plan', value: plan },
+      { label: 'Code validator errors already detected (if any)', value: validatorErrors },
+    ]
+  );
 
   return ai.generateStructured({
     agentName: "Devil's Advocate",

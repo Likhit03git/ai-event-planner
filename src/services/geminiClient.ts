@@ -5,19 +5,21 @@ const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_CALL_TIMEOUT_MS = 45_000;
 const RETRY_BASE_DELAY_MS = 800;
 
-export class GeminiClientError extends Error {
-  readonly code: 'ABORTED' | 'TIMEOUT' | 'CONFIG' | 'UPSTREAM' | 'INVALID_OUTPUT';
+/** Categorized error codes produced by the Gemini structured-output client. */
+export type GeminiErrorCode = 'ABORTED' | 'TIMEOUT' | 'CONFIG' | 'UPSTREAM' | 'INVALID_OUTPUT';
 
-  constructor(
-    code: 'ABORTED' | 'TIMEOUT' | 'CONFIG' | 'UPSTREAM' | 'INVALID_OUTPUT',
-    message: string
-  ) {
+/** Error raised by `GeminiAiCaller` with a safe operational error category. */
+export class GeminiClientError extends Error {
+  readonly code: GeminiErrorCode;
+
+  constructor(code: GeminiErrorCode, message: string) {
     super(message);
     this.name = 'GeminiClientError';
     this.code = code;
   }
 }
 
+/** Parameters for a single structured JSON generation request. */
 export interface StructuredCallParams<T> {
   agentName: string;
   systemInstruction: string;
@@ -29,9 +31,72 @@ export interface StructuredCallParams<T> {
   timeoutMs?: number;
 }
 
+/** Interface implemented by live and mock AI callers used by the orchestrator. */
 export interface AiCaller {
   generateStructured<T>(params: StructuredCallParams<T>): Promise<T>;
   getModelName(): string;
+}
+
+/** Constructor options for `GeminiAiCaller`. */
+export interface GeminiCallerOptions {
+  apiKey?: string;
+  model?: string;
+  timeoutMs?: number;
+  retryBaseDelayMs?: number;
+}
+
+/** Resolves `GEMINI_MODEL` and `GEMINI_API_KEY` cleanly from options or `process.env`. */
+export function resolveGeminiEnvConfig(options?: GeminiCallerOptions): {
+  apiKey: string;
+  model: string;
+} {
+  const envModel = process.env.GEMINI_MODEL?.trim();
+  const model = options?.model ?? (envModel && envModel.length > 0 ? envModel : DEFAULT_MODEL);
+  const apiKey = (options?.apiKey ?? process.env.GEMINI_API_KEY ?? '').trim();
+  return { apiKey, model };
+}
+
+/** Removes accidental Markdown code fences (` ```json ... ``` `) around JSON responses. */
+export function stripMarkdownJsonFence(rawText: string): string {
+  const trimmed = rawText.trim();
+  const fenced = /^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n?```$/i.exec(trimmed);
+  return fenced?.[1] ? fenced[1].trim() : trimmed;
+}
+
+/**
+ * Safely parses raw model text as JSON and validates it against the supplied Zod schema.
+ * Throws `GeminiClientError('INVALID_OUTPUT', ...)` on empty, malformed, or schema-invalid output.
+ */
+export function parseAndValidateModelResponse<T>(
+  agentName: string,
+  rawText: string | undefined,
+  zodSchema: ZodType<T>
+): T {
+  const cleaned = stripMarkdownJsonFence(rawText ?? '');
+  if (!cleaned) {
+    throw new GeminiClientError('INVALID_OUTPUT', `${agentName} returned empty output`);
+  }
+
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(cleaned);
+  } catch {
+    throw new GeminiClientError('INVALID_OUTPUT', `${agentName} returned malformed JSON`);
+  }
+
+  const validated = zodSchema.safeParse(parsedJson);
+  if (!validated.success) {
+    const summary = validated.error.issues
+      .slice(0, 4)
+      .map((i) => `${i.path.join('.') || 'root'}: ${i.message}`)
+      .join('; ');
+    throw new GeminiClientError(
+      'INVALID_OUTPUT',
+      `${agentName} output failed schema validation: ${summary}`
+    );
+  }
+
+  return validated.data;
 }
 
 function getHttpStatus(err: unknown): number | null {
@@ -89,25 +154,26 @@ async function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> 
   });
 }
 
+/**
+ * Server-side `@google/genai` wrapper enforcing structured JSON output, Zod validation,
+ * single repair retry on malformed output, exponential backoff on 429/5xx, timeouts,
+ * and `AbortSignal` cancellation.
+ */
 export class GeminiAiCaller implements AiCaller {
   private client: GoogleGenAI | null = null;
   private readonly model: string;
   private readonly timeoutMs: number;
   private readonly retryBaseDelayMs: number;
+  private readonly explicitApiKey?: string;
 
-  constructor(options?: {
-    apiKey?: string;
-    model?: string;
-    timeoutMs?: number;
-    retryBaseDelayMs?: number;
-  }) {
-    const envModel = process.env.GEMINI_MODEL?.trim();
-    this.model = options?.model ?? (envModel && envModel.length > 0 ? envModel : DEFAULT_MODEL);
+  constructor(options?: GeminiCallerOptions) {
+    const resolved = resolveGeminiEnvConfig(options);
+    this.model = resolved.model;
     this.timeoutMs = options?.timeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
     this.retryBaseDelayMs = options?.retryBaseDelayMs ?? RETRY_BASE_DELAY_MS;
-    const key = options?.apiKey ?? process.env.GEMINI_API_KEY?.trim();
-    if (key && key.length > 0) {
-      this.client = new GoogleGenAI({ apiKey: key });
+    this.explicitApiKey = options?.apiKey;
+    if (resolved.apiKey.length > 0) {
+      this.client = new GoogleGenAI({ apiKey: resolved.apiKey });
     }
   }
 
@@ -117,11 +183,14 @@ export class GeminiAiCaller implements AiCaller {
 
   private getClient(): GoogleGenAI {
     if (!this.client) {
-      const key = process.env.GEMINI_API_KEY?.trim();
-      if (!key) {
-        throw new GeminiClientError('CONFIG', 'AI service is not configured');
+      const { apiKey } = resolveGeminiEnvConfig({ apiKey: this.explicitApiKey });
+      if (!apiKey) {
+        throw new GeminiClientError(
+          'CONFIG',
+          'Missing GEMINI_API_KEY environment variable on server.'
+        );
       }
-      this.client = new GoogleGenAI({ apiKey: key });
+      this.client = new GoogleGenAI({ apiKey });
     }
     return this.client;
   }
@@ -167,38 +236,7 @@ export class GeminiAiCaller implements AiCaller {
         });
 
         clearTimeout(timeoutTimer);
-
-        const rawText = response.text?.trim() ?? '';
-        if (!rawText) {
-          throw new GeminiClientError(
-            'INVALID_OUTPUT',
-            `${params.agentName} returned empty output`
-          );
-        }
-
-        let parsedJson: unknown;
-        try {
-          parsedJson = JSON.parse(rawText);
-        } catch {
-          throw new GeminiClientError(
-            'INVALID_OUTPUT',
-            `${params.agentName} returned malformed JSON`
-          );
-        }
-
-        const validated = params.zodSchema.safeParse(parsedJson);
-        if (!validated.success) {
-          const summary = validated.error.issues
-            .slice(0, 4)
-            .map((i) => `${i.path.join('.') || 'root'}: ${i.message}`)
-            .join('; ');
-          throw new GeminiClientError(
-            'INVALID_OUTPUT',
-            `${params.agentName} output failed schema validation: ${summary}`
-          );
-        }
-
-        return validated.data;
+        return parseAndValidateModelResponse(params.agentName, response.text, params.zodSchema);
       } catch (err) {
         clearTimeout(timeoutTimer);
 
@@ -227,6 +265,10 @@ export class GeminiAiCaller implements AiCaller {
           continue;
         }
 
+        const status = getHttpStatus(err);
+        console.error(
+          `[GeminiAiCaller] Upstream error in ${params.agentName}${status ? ` (HTTP ${String(status)})` : ''}`
+        );
         throw new GeminiClientError('UPSTREAM', `${params.agentName} failed to generate response`);
       }
     }

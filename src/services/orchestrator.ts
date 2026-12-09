@@ -13,6 +13,7 @@ import type {
 import { validatePlanCode } from '../validators/planValidators.js';
 import type { AiCaller } from './geminiClient.js';
 
+/** Callback receiving real-time SSE progress events during orchestration. */
 export type ProgressEmitter = (event: PlanStreamEvent) => void;
 
 const SECTION_ORDER: PlanSection[] = ['schedule', 'budget', 'checklist'];
@@ -44,15 +45,7 @@ function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
-export async function orchestrateEventPlan(
-  input: EventInput,
-  ai: AiCaller,
-  emit: ProgressEmitter,
-  signal?: AbortSignal
-): Promise<FinalPlanResult> {
-  let modelCallsUsed = 0;
-
-  // Initialize statuses
+function emitInitialWaitingStatuses(emit: ProgressEmitter, modelCallsUsed: number): void {
   emit({
     type: 'agent_status',
     agent: 'mastermind',
@@ -74,6 +67,46 @@ export async function orchestrateEventPlan(
     detail: 'Waiting to audit the draft plan.',
     modelCallsUsed,
   });
+}
+
+function buildUnresolvedWarnings(
+  validatorWarnings: CodeValidationFinding[],
+  afterValidatorErrors: CodeValidationFinding[],
+  afterIssues: AdvocateIssue[]
+): CodeValidationFinding[] {
+  return [
+    ...validatorWarnings,
+    ...afterValidatorErrors.map((err) => ({
+      level: 'warning' as const,
+      section: err.section,
+      code: `UNRESOLVED_${err.code}`,
+      message: `Unresolved check: ${err.message}`,
+    })),
+    ...afterIssues
+      .filter((issue) => issue.severity === 'high' || issue.severity === 'medium')
+      .map((issue) => ({
+        level: 'warning' as const,
+        section: issue.section,
+        code: `UNRESOLVED_${issue.severity.toUpperCase()}`,
+        message: `${issue.severity.toUpperCase()} (${issue.section}): ${issue.problem}`,
+      })),
+  ];
+}
+
+/**
+ * Coordinates the multi-agent planning pipeline:
+ * Mastermind -> Workhorse -> Code Validators -> Devil's Advocate,
+ * with at most one targeted Workhorse fix pass + re-audit (max 5 model calls).
+ */
+export async function orchestrateEventPlan(
+  input: EventInput,
+  ai: AiCaller,
+  emit: ProgressEmitter,
+  signal?: AbortSignal
+): Promise<FinalPlanResult> {
+  let modelCallsUsed = 0;
+
+  emitInitialWaitingStatuses(emit, modelCallsUsed);
 
   // 1. Mastermind (Model call 1)
   throwIfAborted(signal);
@@ -251,25 +284,6 @@ export async function orchestrateEventPlan(
     modelCallsUsed,
   });
 
-  // Anything still unresolved becomes a warning
-  const unresolvedWarnings: CodeValidationFinding[] = [
-    ...validation.warnings,
-    ...afterValidatorErrors.map((err) => ({
-      level: 'warning' as const,
-      section: err.section,
-      code: `UNRESOLVED_${err.code}`,
-      message: `Unresolved check: ${err.message}`,
-    })),
-    ...afterIssues
-      .filter((issue) => issue.severity === 'high' || issue.severity === 'medium')
-      .map((issue) => ({
-        level: 'warning' as const,
-        section: issue.section,
-        code: `UNRESOLVED_${issue.severity.toUpperCase()}`,
-        message: `${issue.severity.toUpperCase()} (${issue.section}): ${issue.problem}`,
-      })),
-  ];
-
   const finalResult: FinalPlanResult = {
     input: {
       eventType: getDisplayEventType(input),
@@ -286,7 +300,7 @@ export async function orchestrateEventPlan(
     budget: currentPlan.budget,
     checklist: currentPlan.checklist,
     budgetSummary: validation.budgetSummary,
-    warnings: unresolvedWarnings,
+    warnings: buildUnresolvedWarnings(validation.warnings, afterValidatorErrors, afterIssues),
     advocateReport: {
       beforeIssues,
       afterIssues,

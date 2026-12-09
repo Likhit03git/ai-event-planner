@@ -18,7 +18,11 @@ vi.mock('@google/genai', async (importOriginal) => {
   };
 });
 
-import { GeminiAiCaller, GeminiClientError } from '../src/services/geminiClient.js';
+import {
+  GeminiAiCaller,
+  GeminiClientError,
+  resolveGeminiEnvConfig,
+} from '../src/services/geminiClient.js';
 
 const SimpleSchema = z.object({
   ok: z.boolean(),
@@ -130,6 +134,42 @@ describe('GeminiAiCaller (mocked @google/genai)', () => {
       })
     ).rejects.toEqual(expect.objectContaining({ code: 'ABORTED' }));
     expect(mockGenerateContent).not.toHaveBeenCalled();
+  });
+
+  it('strips accidental markdown JSON fences and validates cleanly', async () => {
+    mockGenerateContent.mockResolvedValueOnce({
+      text: '```json\n{"ok":true,"count":7}\n```',
+    });
+    const caller = new GeminiAiCaller({ apiKey: 'test-key', retryBaseDelayMs: 1 });
+
+    const out = await caller.generateStructured({
+      agentName: 'Mastermind',
+      systemInstruction: 'Return JSON',
+      userContent: 'Go',
+      responseSchema: GENAI_SCHEMA,
+      zodSchema: SimpleSchema,
+    });
+
+    expect(out).toEqual({ ok: true, count: 7 });
+    expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolves GEMINI_MODEL and GEMINI_API_KEY cleanly from environment', () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    const prevModel = process.env.GEMINI_MODEL;
+    process.env.GEMINI_API_KEY = '  env-key  ';
+    process.env.GEMINI_MODEL = '  gemini-custom-test  ';
+    try {
+      expect(resolveGeminiEnvConfig()).toEqual({
+        apiKey: 'env-key',
+        model: 'gemini-custom-test',
+      });
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+      else delete process.env.GEMINI_API_KEY;
+      if (prevModel !== undefined) process.env.GEMINI_MODEL = prevModel;
+      else delete process.env.GEMINI_MODEL;
+    }
   });
 
   it('throws CONFIG error when GEMINI_API_KEY is missing', async () => {
