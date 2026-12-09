@@ -1,14 +1,10 @@
+import { getTodayInKolkata } from '../validators/dateTime.js';
 import { appendAgentChatBubble, clearAgentChat, renderSampleAgentChat } from './agentChat.js';
 import { clearNode, createEl, createStatusSvg, triggerFileDownload } from './dom.js';
 import { initSpotlightHover, initStickyMiniHeader, prefersReducedMotion } from './effects.js';
 import { buildCsvContent, buildIcsContent, buildPlainTextSummary } from './exporters.js';
 import { renderPlanResult } from './renderResult.js';
-import {
-  addDaysToDateString,
-  buildSamplePlan,
-  getExamplePresets,
-  getKolkataTodayString,
-} from './samplePlan.js';
+import { addDaysToDateString, buildSamplePlan, getExamplePresets } from './samplePlan.js';
 import { initKeyboardShortcuts } from './shortcuts.js';
 import { PlanRequestError, streamEventPlan } from './sseClient.js';
 import { initThemeToggle } from './theme.js';
@@ -224,7 +220,7 @@ function main(): void {
   };
 
   // Initialize date default & min in Asia/Kolkata
-  const todayKolkata = getKolkataTodayString();
+  const todayKolkata = getTodayInKolkata();
   dateInput.min = todayKolkata;
   dateInput.value = addDaysToDateString(todayKolkata, 14);
   budgetInput.value = '50000';

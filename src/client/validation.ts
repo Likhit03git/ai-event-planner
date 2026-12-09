@@ -1,4 +1,4 @@
-import { getKolkataTodayString } from './samplePlan.js';
+import { isDateBeforeTodayKolkata, isValidCalendarDate } from '../validators/dateTime.js';
 import type { EventFormPayload, EventTypeChoice } from './types.js';
 
 export type FieldControl = HTMLInputElement | HTMLTextAreaElement;
@@ -54,18 +54,13 @@ export function validateSingleControl(
   }
 
   if (id === 'event-date') {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val);
-    if (!m) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) {
       return 'Please choose a valid date.';
     }
-    const y = Number(m[1]);
-    const mo = Number(m[2]);
-    const d = Number(m[3]);
-    const utc = new Date(Date.UTC(y, mo - 1, d));
-    if (utc.getUTCFullYear() !== y || utc.getUTCMonth() !== mo - 1 || utc.getUTCDate() !== d) {
+    if (!isValidCalendarDate(val)) {
       return 'Please choose a valid calendar date.';
     }
-    if (val < getKolkataTodayString()) {
+    if (isDateBeforeTodayKolkata(val)) {
       return 'Event date cannot be before today (Asia/Kolkata).';
     }
     return null;

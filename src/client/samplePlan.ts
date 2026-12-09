@@ -1,18 +1,5 @@
+import { getTodayInKolkata } from '../validators/dateTime.js';
 import type { EventFormPayload, FinalPlanResult } from './types.js';
-
-export function getKolkataTodayString(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-
-  const year = parts.find((p) => p.type === 'year')?.value ?? '2026';
-  const month = parts.find((p) => p.type === 'month')?.value ?? '01';
-  const day = parts.find((p) => p.type === 'day')?.value ?? '01';
-  return `${year}-${month}-${day}`;
-}
 
 export function addDaysToDateString(dateStr: string, days: number): string {
   const [yStr, mStr, dStr] = dateStr.split('-');
@@ -21,7 +8,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
 }
 
 export function getExamplePresets(): Record<'fest' | 'workshop' | 'birthday', EventFormPayload> {
-  const today = getKolkataTodayString();
+  const today = getTodayInKolkata();
   return {
     fest: {
       eventType: 'College fest',
@@ -60,7 +47,7 @@ export function getExamplePresets(): Record<'fest' | 'workshop' | 'birthday', Ev
 }
 
 export function buildSamplePlan(): FinalPlanResult {
-  const sampleDate = addDaysToDateString(getKolkataTodayString(), 14);
+  const sampleDate = addDaysToDateString(getTodayInKolkata(), 14);
   return {
     input: {
       eventType: 'Workshop',
