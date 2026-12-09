@@ -1,4 +1,6 @@
+import { appendAgentChatBubble, clearAgentChat, renderSampleAgentChat } from './agentChat.js';
 import { clearNode, createEl, createStatusSvg, triggerFileDownload } from './dom.js';
+import { initSpotlightHover, initStickyMiniHeader, prefersReducedMotion } from './effects.js';
 import { buildCsvContent, buildIcsContent, buildPlainTextSummary } from './exporters.js';
 import { renderPlanResult } from './renderResult.js';
 import {
@@ -7,8 +9,10 @@ import {
   getExamplePresets,
   getKolkataTodayString,
 } from './samplePlan.js';
+import { initKeyboardShortcuts } from './shortcuts.js';
 import { PlanRequestError, streamEventPlan } from './sseClient.js';
 import { initThemeToggle } from './theme.js';
+import { showToast } from './toast.js';
 import type {
   AgentName,
   AgentStatus,
@@ -90,6 +94,13 @@ function setupTabs(): void {
     for (const panel of panels) {
       panel.hidden = panel.id !== controlId;
     }
+    if (window.innerWidth >= 1024 && controlId) {
+      const targetPanel = document.getElementById(controlId);
+      targetPanel?.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'nearest',
+      });
+    }
     if (moveFocus) {
       target.focus();
     }
@@ -129,6 +140,22 @@ function main(): void {
   }
 
   setupTabs();
+  initSpotlightHover();
+
+  const resultSectionEl = document.getElementById('result-section');
+  const miniHeaderEl = document.getElementById('sticky-mini-header');
+  const miniProgressEl = document.getElementById(
+    'sticky-scroll-progress'
+  ) as HTMLProgressElement | null;
+  const backToTopBtn = document.getElementById('back-to-top-btn') as HTMLButtonElement | null;
+  if (resultSectionEl && miniHeaderEl && miniProgressEl && backToTopBtn) {
+    initStickyMiniHeader({
+      resultSection: resultSectionEl,
+      miniHeader: miniHeaderEl,
+      progressEl: miniProgressEl,
+      backToTopBtn,
+    });
+  }
 
   const form = document.getElementById('planner-form') as HTMLFormElement | null;
   const otherTypeGroup = document.getElementById('other-type-group');
@@ -150,6 +177,18 @@ function main(): void {
   const announcer = document.getElementById('live-announcer');
 
   const editReplanBtn = document.getElementById('edit-replan-btn');
+  const errorEditBtn = document.getElementById('error-edit-btn');
+  const emptyStateEl = document.getElementById('empty-state');
+  const emptyExampleBtn = document.getElementById('empty-example-btn');
+  const emptySampleBtn = document.getElementById('empty-sample-btn');
+  const skeletonEl = document.getElementById('result-skeleton');
+  const shortcutsDialog = document.getElementById('shortcuts-dialog') as HTMLDialogElement | null;
+  const shortcutsOpenBtn = document.getElementById(
+    'shortcuts-open-btn'
+  ) as HTMLButtonElement | null;
+  const shortcutsCloseBtn = document.getElementById(
+    'shortcuts-close-btn'
+  ) as HTMLButtonElement | null;
   const downloadIcsBtn = document.getElementById('download-ics-btn');
   const downloadCsvBtn = document.getElementById('download-csv-btn');
   const copyPlanBtn = document.getElementById('copy-plan-btn');
@@ -245,6 +284,13 @@ function main(): void {
     generateBtn.disabled = running;
     cancelBtn.hidden = !running;
     viewSampleBtn.disabled = running;
+    if (skeletonEl) {
+      skeletonEl.hidden = !running;
+    }
+    if (running) {
+      if (emptyStateEl) emptyStateEl.hidden = true;
+      if (resultSectionEl) resultSectionEl.hidden = true;
+    }
   };
 
   const resetAgentCards = (): void => {
@@ -252,11 +298,19 @@ function main(): void {
     updateAgentCard('workhorse', 'waiting', 'Waiting for Mastermind steps.', 0);
     updateAgentCard('advocate', 'waiting', 'Waiting to audit draft plan.', 0);
     renderLiveSteps([]);
+    clearAgentChat();
   };
 
   const showErrorBanner = (message: string): void => {
     errorBannerText.textContent = message;
     errorBanner.hidden = false;
+    if (skeletonEl) {
+      skeletonEl.hidden = true;
+    }
+    if (emptyStateEl && !currentDisplayedPlan) {
+      emptyStateEl.hidden = false;
+    }
+    showToast(message, 'error');
     announce(message);
   };
 
@@ -274,6 +328,7 @@ function main(): void {
 
     const controller = new AbortController();
     activeAbortController = controller;
+    let workhorseFixDone = false;
 
     try {
       await streamEventPlan(payload, {
@@ -281,17 +336,54 @@ function main(): void {
         onEvent: (event: PlanStreamEvent) => {
           if (event.type === 'agent_status') {
             updateAgentCard(event.agent, event.status, event.detail, event.modelCallsUsed);
+            if (event.agent === 'workhorse' && event.status === 'done') {
+              appendAgentChatBubble(
+                'workhorse',
+                workhorseFixDone ? 'Revision' : 'Draft',
+                event.detail
+              );
+            }
           } else if (event.type === 'mastermind_steps') {
             renderLiveSteps(event.steps);
+            appendAgentChatBubble(
+              'mastermind',
+              'Plan',
+              `Assigned ${String(event.steps.length)} steps across schedule, budget, and checklist.`,
+              event.steps.map((s) => `${s.section}: ${s.instructions}`)
+            );
+          } else if (event.type === 'issues_found') {
+            const totalFound = event.advocateIssues.length + event.validatorErrors.length;
+            if (event.round === 1 && totalFound > 0) {
+              const bullets = [
+                ...event.validatorErrors.map((e) => `[Code check] ${e.message}`),
+                ...event.advocateIssues.map((i) => `[${i.severity}] ${i.section}: ${i.problem}`),
+              ];
+              appendAgentChatBubble(
+                'advocate',
+                'Objection',
+                `Found ${String(totalFound)} issue(s); challenging draft sections.`,
+                bullets
+              );
+            } else {
+              appendAgentChatBubble(
+                'advocate',
+                totalFound === 0 ? 'Agreed' : 'Final check',
+                totalFound === 0
+                  ? 'Audit passed — plan is practical and ready.'
+                  : `Final audit noted ${String(totalFound)} remaining item(s).`
+              );
+            }
           } else if (event.type === 'fix_started') {
+            workhorseFixDone = true;
             announce(
               `Devil's Advocate sent ${event.sections.join(', ')} back to Workhorse for fixes.`
             );
           } else if (event.type === 'plan_complete') {
             currentDisplayedPlan = event.plan;
             renderPlanResult(event.plan, false);
+            showToast('Event plan ready and stress-tested.', 'success');
             announce('Event plan ready.');
-          } else if (event.type === 'error') {
+          } else {
             showErrorBanner(event.message);
           }
         },
@@ -362,36 +454,38 @@ function main(): void {
 
   // One-click examples
   const presets = getExamplePresets();
+  const loadExample = (key: 'fest' | 'workshop' | 'birthday'): void => {
+    const preset = presets[key];
+    const radio = form.querySelector<HTMLInputElement>(
+      `input[name="eventType"][value="${preset.eventType}"]`
+    );
+    if (radio) {
+      radio.checked = true;
+    }
+    syncOtherVisibility();
+    dateInput.value = preset.date;
+    budgetInput.value = String(preset.budgetInr);
+    guestsInput.value = String(preset.guests);
+    startInput.value = preset.startTime;
+    endInput.value = preset.endTime;
+    cityInput.value = preset.city ?? '';
+    notesInput.value = preset.notes ?? '';
+    for (const ctrl of allControls) {
+      setFieldError(ctrl, null);
+    }
+    announce(`Loaded ${preset.eventType} example.`);
+  };
+
   document.querySelectorAll<HTMLButtonElement>('.example-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const key = btn.dataset.example as 'fest' | 'workshop' | 'birthday' | undefined;
-      if (!key) {
-        return;
+      if (key) {
+        loadExample(key);
       }
-      const preset = presets[key];
-      const radio = form.querySelector<HTMLInputElement>(
-        `input[name="eventType"][value="${preset.eventType}"]`
-      );
-      if (radio) {
-        radio.checked = true;
-      }
-      syncOtherVisibility();
-      dateInput.value = preset.date;
-      budgetInput.value = String(preset.budgetInr);
-      guestsInput.value = String(preset.guests);
-      startInput.value = preset.startTime;
-      endInput.value = preset.endTime;
-      cityInput.value = preset.city ?? '';
-      notesInput.value = preset.notes ?? '';
-      for (const ctrl of allControls) {
-        setFieldError(ctrl, null);
-      }
-      announce(`Loaded ${preset.eventType} example.`);
     });
   });
 
-  // View sample plan
-  viewSampleBtn.addEventListener('click', () => {
+  const openSample = (): void => {
     hideErrorBanner();
     const sample = buildSamplePlan();
     currentDisplayedPlan = sample;
@@ -400,14 +494,55 @@ function main(): void {
     updateAgentCard('workhorse', 'done', 'Sample plan loaded (not AI generated).', 0);
     updateAgentCard('advocate', 'done', 'Sample audit loaded (not AI generated).', 0);
     renderLiveSteps(sample.steps);
+    renderSampleAgentChat(
+      sample.steps,
+      sample.advocateReport.beforeIssues,
+      sample.advocateReport.afterIssues
+    );
     announce('Sample plan displayed. Note: this is a sample, not AI generated.');
-  });
+  };
 
-  // Result toolbar actions
-  editReplanBtn?.addEventListener('click', () => {
-    document.getElementById('form-heading')?.scrollIntoView({ behavior: 'smooth' });
+  // View sample plan
+  viewSampleBtn.addEventListener('click', openSample);
+  emptySampleBtn?.addEventListener('click', openSample);
+  emptyExampleBtn?.addEventListener('click', () => {
+    loadExample('workshop');
     budgetInput.focus();
   });
+
+  const scrollToForm = (): void => {
+    document
+      .getElementById('form-heading')
+      ?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    budgetInput.focus();
+  };
+
+  const startNewPlan = (): void => {
+    hideErrorBanner();
+    if (!activeAbortController) {
+      currentDisplayedPlan = null;
+      if (resultSectionEl) resultSectionEl.hidden = true;
+      if (emptyStateEl) emptyStateEl.hidden = false;
+      if (miniHeaderEl) miniHeaderEl.hidden = true;
+      resetAgentCards();
+      document.title = 'AI Event Planner — Multi-Agent Schedule, Budget & Stress Test';
+    }
+    scrollToForm();
+    announce('Ready to start a new event plan.');
+  };
+
+  if (shortcutsDialog && shortcutsOpenBtn && shortcutsCloseBtn) {
+    initKeyboardShortcuts({
+      dialog: shortcutsDialog,
+      openBtn: shortcutsOpenBtn,
+      closeBtn: shortcutsCloseBtn,
+      onNewPlan: startNewPlan,
+    });
+  }
+
+  // Result & error toolbar actions
+  editReplanBtn?.addEventListener('click', scrollToForm);
+  errorEditBtn?.addEventListener('click', scrollToForm);
 
   downloadIcsBtn?.addEventListener('click', () => {
     if (!currentDisplayedPlan) {
@@ -419,6 +554,7 @@ function main(): void {
       content,
       'text/calendar;charset=utf-8'
     );
+    showToast('Calendar (.ics) downloaded.', 'success');
     announce('Calendar ICS file downloaded.');
   });
 
@@ -432,6 +568,7 @@ function main(): void {
       content,
       'text/csv;charset=utf-8'
     );
+    showToast('CSV spreadsheet downloaded.', 'success');
     announce('Plan CSV file downloaded.');
   });
 
@@ -443,6 +580,7 @@ function main(): void {
     void navigator.clipboard
       .writeText(text)
       .then(() => {
+        showToast('Event plan copied to clipboard.', 'success');
         announce('Event plan copied to clipboard.');
       })
       .catch(() => {

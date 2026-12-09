@@ -1,5 +1,6 @@
 import { runStressTests, type StressTestReport } from '../validators/stressTest.js';
 import { clearNode, createEl, createStatusSvg } from './dom.js';
+import { renderAnimatedMetric } from './effects.js';
 import { formatInr } from './exporters.js';
 import type { AdvocateIssue, FinalPlanResult } from './types.js';
 
@@ -115,6 +116,18 @@ export function renderPlanResult(plan: FinalPlanResult, isSample: boolean): void
   sampleBanner.hidden = !isSample;
   resultSection.hidden = false;
 
+  const emptyState = document.getElementById('empty-state');
+  const skeleton = document.getElementById('result-skeleton');
+  if (emptyState) emptyState.hidden = true;
+  if (skeleton) skeleton.hidden = true;
+
+  document.title = `${plan.input.eventType} Plan | AI Event Planner`;
+
+  const stickyTitle = document.getElementById('sticky-mini-title');
+  if (stickyTitle) {
+    stickyTitle.textContent = `${plan.input.eventType} • ${plan.input.date}`;
+  }
+
   const cityPart = plan.input.city ? ` • ${plan.input.city}` : '';
   const cachePart = plan.cached ? ' • Cached' : '';
   resultMeta.textContent = `${plan.input.eventType} on ${plan.input.date} (${plan.input.startTime}–${plan.input.endTime})${cityPart}${cachePart}`;
@@ -151,13 +164,17 @@ export function renderPlanResult(plan: FinalPlanResult, isSample: boolean): void
       plan.advocateReport.afterValidatorErrors.length
   );
 
-  metricTotal.textContent = formatInr(plan.budgetSummary.totalAllocatedInr);
+  renderAnimatedMetric(metricTotal, plan.budgetSummary.totalAllocatedInr, formatInr);
   metricBudgetCap.textContent = `Out of ${formatInr(plan.budgetSummary.budgetInr)} budget`;
-  metricRemaining.textContent = formatInr(plan.budgetSummary.remainingInr);
+  renderAnimatedMetric(metricRemaining, plan.budgetSummary.remainingInr, formatInr);
   metricContingency.textContent = `Includes ${formatInr(plan.budgetSummary.contingencyInr)} contingency (${String(plan.budgetSummary.contingencyPercent)}%)`;
-  metricPerGuest.textContent = formatInr(plan.budgetSummary.perGuestInr);
+  renderAnimatedMetric(metricPerGuest, plan.budgetSummary.perGuestInr, formatInr);
   metricGuestsCount.textContent = `Across ${String(plan.input.guests)} guests`;
-  metricIssues.textContent = `${String(beforeCount)} found / ${String(fixedCount)} fixed`;
+  renderAnimatedMetric(
+    metricIssues,
+    beforeCount,
+    (val) => `${String(val)} found / ${String(fixedCount)} fixed`
+  );
   metricCallsUsed.textContent = isSample
     ? 'Sample preview (0 AI calls)'
     : `${String(plan.advocateReport.modelCallsUsed)} / 5 model calls (${String(afterOpenCount)} open high/med)`;
@@ -377,8 +394,50 @@ function activateSectionTab(tabId: string): void {
   const tabBtn = document.getElementById(tabId);
   if (tabBtn instanceof HTMLButtonElement) {
     tabBtn.click();
-    tabBtn.focus();
+    const controlId = tabBtn.getAttribute('aria-controls');
+    const panel = controlId ? document.getElementById(controlId) : null;
+    if (window.innerWidth >= 1024 && panel) {
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      panel.focus({ preventScroll: true });
+    } else {
+      tabBtn.focus();
+    }
   }
+}
+
+function buildBeforeAfterBars(options: {
+  beforeLabel: string;
+  beforeValue: number;
+  afterLabel: string;
+  afterValue: number;
+  maxValue: number;
+  afterBreaks: boolean;
+}): HTMLElement {
+  const wrap = createEl('div', { className: 'stress-ba-bars' });
+  const safeMax = options.maxValue > 0 ? options.maxValue : 1;
+
+  const makeBar = (label: string, val: number, isAfter: boolean): HTMLElement => {
+    const row = createEl('div', { className: 'stress-ba-row' });
+    row.appendChild(createEl('span', { className: 'stress-ba-label', text: label }));
+    const track = createEl('div', { className: 'stress-ba-track' });
+    const fillClass = isAfter
+      ? options.afterBreaks
+        ? 'stress-ba-fill stress-ba-after-break'
+        : 'stress-ba-fill stress-ba-after-ok'
+      : 'stress-ba-fill stress-ba-before';
+    const fill = createEl('div', { className: fillClass });
+    const pct = Math.min(100, Math.max(0, Math.round((val / safeMax) * 100)));
+    fill.style.width = `${String(pct)}%`;
+    track.appendChild(fill);
+    row.appendChild(track);
+    return row;
+  };
+
+  wrap.append(
+    makeBar(options.beforeLabel, options.beforeValue, false),
+    makeBar(options.afterLabel, options.afterValue, true)
+  );
+  return wrap;
 }
 
 function buildScenarioCard(options: {
@@ -389,6 +448,13 @@ function buildScenarioCard(options: {
   details: string[];
   jumpTabId: string;
   jumpLabel: string;
+  beforeAfter: {
+    beforeLabel: string;
+    beforeValue: number;
+    afterLabel: string;
+    afterValue: number;
+    maxValue: number;
+  };
 }): HTMLElement {
   const card = createEl('article', { className: 'stress-card' });
   const head = createEl('div', { className: 'stress-card-head' });
@@ -402,7 +468,11 @@ function buildScenarioCard(options: {
   head.appendChild(badge);
 
   const numbers = createEl('p', { className: 'stress-numbers', text: options.numbersSummary });
-  card.append(head, numbers);
+  const baBars = buildBeforeAfterBars({
+    ...options.beforeAfter,
+    afterBreaks: !options.survives,
+  });
+  card.append(head, numbers, baBars);
 
   if (options.details.length > 0) {
     const ul = createEl('ul', { className: 'stress-details-list' });
@@ -432,6 +502,34 @@ function buildScenarioCard(options: {
   return card;
 }
 
+function updateResilienceGauge(score: number, total: number): void {
+  const svg = document.getElementById('stress-gauge-svg');
+  const arc = document.getElementById('stress-gauge-arc');
+  const txt = document.getElementById('stress-gauge-text');
+  const mini = document.getElementById('sticky-mini-resilience');
+
+  const circumference = 2 * Math.PI * 32; // r=32 in viewBox 0 0 80 80
+  const fraction = total > 0 ? score / total : 0;
+  const offset = circumference * (1 - fraction);
+
+  if (arc) {
+    arc.style.strokeDasharray = circumference.toFixed(2);
+    arc.style.strokeDashoffset = offset.toFixed(2);
+  }
+  if (txt) {
+    txt.textContent = `${String(score)}/${String(total)}`;
+  }
+  if (svg) {
+    svg.setAttribute(
+      'aria-label',
+      `Resilience score: ${String(score)} out of ${String(total)} scenarios survived`
+    );
+  }
+  if (mini) {
+    mini.textContent = `Resilience ${String(score)}/${String(total)}`;
+  }
+}
+
 function renderStressTestSection(plan: FinalPlanResult): StressTestReport {
   const report = runStressTests(plan.input, plan.schedule, plan.budget);
   const badge = document.getElementById('stress-resilience-badge');
@@ -440,6 +538,7 @@ function renderStressTestSection(plan: FinalPlanResult): StressTestReport {
     return report;
   }
 
+  updateResilienceGauge(report.resilienceScore, report.totalScenarios);
   badge.textContent = `Resilience score: ${String(report.resilienceScore)} / ${String(report.totalScenarios)} scenarios survived`;
   clearNode(grid);
 
@@ -473,6 +572,18 @@ function renderStressTestSection(plan: FinalPlanResult): StressTestReport {
         )
       : ['No outdoor schedule items; indoor rain risk is low.'];
 
+  const guestMax = Math.max(plan.budgetSummary.budgetInr, report.moreGuests.projectedTotalInr);
+  const budgetMax = Math.max(
+    report.lessBudget.originalBudgetInr,
+    report.lessBudget.totalAllocatedInr
+  );
+  const lateMax = 60 + report.lateStart.maxOverrunMinutes;
+  const rainTotal = Math.max(1, report.rain.outdoorItems.length);
+  const rainCovered =
+    report.rain.outdoorItems.length === 0
+      ? 1
+      : report.rain.outdoorItems.length - report.rain.missingBackupCount;
+
   grid.append(
     buildScenarioCard({
       title: report.moreGuests.title,
@@ -482,6 +593,13 @@ function renderStressTestSection(plan: FinalPlanResult): StressTestReport {
       details: guestDetails,
       jumpTabId: 'tab-budget',
       jumpLabel: 'Review Budget',
+      beforeAfter: {
+        beforeLabel: `Before (${formatInr(plan.budgetSummary.totalAllocatedInr)})`,
+        beforeValue: plan.budgetSummary.totalAllocatedInr,
+        afterLabel: `After +25% (${formatInr(report.moreGuests.projectedTotalInr)})`,
+        afterValue: report.moreGuests.projectedTotalInr,
+        maxValue: guestMax,
+      },
     }),
     buildScenarioCard({
       title: report.lessBudget.title,
@@ -491,6 +609,13 @@ function renderStressTestSection(plan: FinalPlanResult): StressTestReport {
       details: budgetDetails,
       jumpTabId: 'tab-budget',
       jumpLabel: 'Inspect Budget Lines',
+      beforeAfter: {
+        beforeLabel: `Before cap (${formatInr(report.lessBudget.originalBudgetInr)})`,
+        beforeValue: report.lessBudget.originalBudgetInr,
+        afterLabel: `After -20% (${formatInr(report.lessBudget.reducedBudgetInr)})`,
+        afterValue: report.lessBudget.reducedBudgetInr,
+        maxValue: budgetMax,
+      },
     }),
     buildScenarioCard({
       title: report.lateStart.title,
@@ -500,6 +625,13 @@ function renderStressTestSection(plan: FinalPlanResult): StressTestReport {
       details: lateDetails,
       jumpTabId: 'tab-schedule',
       jumpLabel: 'Review Schedule',
+      beforeAfter: {
+        beforeLabel: 'Before delay (0m overrun)',
+        beforeValue: 60,
+        afterLabel: `After +60m (${String(report.lateStart.maxOverrunMinutes)}m overrun)`,
+        afterValue: 60 + report.lateStart.maxOverrunMinutes,
+        maxValue: lateMax,
+      },
     }),
     buildScenarioCard({
       title: report.rain.title,
@@ -509,6 +641,16 @@ function renderStressTestSection(plan: FinalPlanResult): StressTestReport {
       details: rainDetails,
       jumpTabId: 'tab-schedule',
       jumpLabel: 'Check Outdoor Slots',
+      beforeAfter: {
+        beforeLabel: `Before (Contingency ${formatInr(plan.budgetSummary.contingencyInr)})`,
+        beforeValue: 1,
+        afterLabel:
+          report.rain.outdoorItems.length === 0
+            ? 'After (100% indoor safe)'
+            : `After (${String(rainCovered)}/${String(report.rain.outdoorItems.length)} backed up)`,
+        afterValue: rainCovered / rainTotal,
+        maxValue: 1,
+      },
     })
   );
 

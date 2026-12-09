@@ -84,3 +84,33 @@ Style: modern glassmorphism, like a premium 2026 app.
 - All animation must stop under prefers-reduced-motion. Keep it lightweight: no external fonts, images or libraries, no animated blur on large areas, and a small CSS file.
 - Keep the Content Security Policy strict: no inline styles or scripts.
 Test at 360px, 768px and 1440px in light and dark. Fix any overflow, unreadable text or slow animation. Run lint, tests and build.
+
+
+---
+
+Add this prompt to PROMPTS.md. Add the premium touches below with plain CSS and small TypeScript modules. No libraries, no external assets, strict Content Security Policy, and no change to existing logic. Every effect must stop under prefers-reduced-motion and must never hide content or hurt contrast.
+
+1. Bento grid result: on desktop, the result is a grid of tiles of different sizes (summary, schedule, budget, checklist, stress test, report); on phones it becomes one column.
+2. Summary numbers count up smoothly (use requestAnimationFrame, final value set in text for screen readers, aria-hidden on the animation).
+3. Spotlight hover: a soft glow follows the pointer inside each card, using CSS custom properties updated from a pointermove handler. Disabled on touch.
+4. Skeleton loaders: shimmering placeholders while agents work, replaced by real content.
+5. Agent "conversation" view: a live feed in the working screen where each agent's message appears like a chat bubble with its icon and name (Mastermind: plan, Workhorse: draft, Devil's Advocate: objection) so the user sees them argue and agree.
+6. Stress Test visuals: a circular resilience gauge (SVG) and a before and after budget bar for each scenario.
+7. Toasts for copy, download and errors, announced with aria-live.
+8. Smooth theme switch with the system preference as default; remember choice in localStorage in try/catch.
+9. Sticky mini header with progress while scrolling a long result; a "Back to top" button.
+10. Empty and error states with an inline SVG illustration and a clear action.
+11. Page title and favicon (inline SVG data URL allowed in the policy) and social preview meta tags.
+12. Keyboard shortcuts: "?" opens a shortcuts dialog (focus trapped, Escape closes), "n" starts a new plan. Ignore shortcuts while typing in a field.
+
+Test at 360px, 768px and 1440px, keyboard only and with reduced motion on. Run lint, tests and build, then fix anything broken.
+
+
+---
+
+Add this prompt to PROMPTS.md.
+1. Open the app in the browser and test every button at 360px and 1440px, including keyboard only, a past date, budget 500 for 1000 guests, double submit and cancel. Fix all bugs.
+2. Add tests with the Gemini client mocked: all validators, orchestrator (passes, gets fixed, still failing), invalid JSON, input validation, security headers, .ics and CSV. Add test and coverage scripts and a GitHub Actions workflow. All must pass.
+3. Add a multi-stage Dockerfile with a non-root user and a .dockerignore.
+4. Write README.md: problem, three agents with a Mermaid diagram, validation loop, setup, tests, deployment, live URL, limitations, and a table mapping Code Quality, Security, Efficiency, Testing, Accessibility and Problem Statement Alignment to real files. Claim only what exists.
+5. Review the repo as a strict judge on those six criteria and fix the biggest weaknesses.
