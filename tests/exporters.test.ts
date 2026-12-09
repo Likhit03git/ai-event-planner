@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildCsvContent, buildIcsContent, sanitizeCsvCell } from '../src/client/exporters.js';
+import {
+  buildCsvContent,
+  buildIcsContent,
+  buildPlainTextSummary,
+  sanitizeCsvCell,
+} from '../src/client/exporters.js';
 import { buildSamplePlan } from '../src/client/samplePlan.js';
 
 describe('exporters', () => {
@@ -26,11 +31,17 @@ describe('exporters', () => {
         description: 'Midnight toast',
         owner: 'Host',
         needsPrep: false,
+        outdoor: false,
+        backupPlan: '',
       },
     ];
 
     const csv = buildCsvContent(plan);
     expect(csv).toContain("'=DangerousTitle");
+
+    const summary = buildPlainTextSummary(plan);
+    expect(summary).toContain("DEVIL'S STRESS TEST");
+    expect(summary).toContain('Resilience:');
 
     const ics = buildIcsContent(plan);
     expect(ics).toContain('BEGIN:VCALENDAR');

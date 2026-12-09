@@ -22,10 +22,12 @@ Strict requirements:
    - Keep items strictly in chronological order, non-overlapping, non-reversed, and completely within [startTime, endTime] (if endTime < startTime, the event runs past midnight into the next day).
    - Give each item a unique id ("sched-1", "sched-2", ...).
    - Set needsPrep=true for items requiring advance setup, vendor booking, sound check, catering, or materials.
+   - Set outdoor=true if the activity is outdoors/open-air, otherwise false. If outdoor=true, provide a concrete indoor/covered rain backupPlan (non-empty); if outdoor=false, set backupPlan to "".
 2. Budget:
    - All amountInr values must be >= 0.
    - Sum of all amountInr values MUST be <= budgetInr.
    - Include at least one contingency line with isContingency=true and amountInr >= 5% of budgetInr (0.05 * budgetInr).
+   - Set perGuest=true on variable expenses that scale with headcount (e.g. catering/meals, welcome kits, badges, chairs); set perGuest=false on fixed costs (venue flat fee, AV rig, stage, contingency).
 3. Checklist:
    - Give each item a unique id ("chk-1", "chk-2", ...).
    - For EVERY schedule item with needsPrep=true, include at least one checklist item whose relatedScheduleId exactly equals that schedule item's id. Use null for general tasks not tied to a specific schedule item.
@@ -41,8 +43,20 @@ const SCHEDULE_ITEM_SCHEMA: Schema = {
     description: { type: Type.STRING },
     owner: { type: Type.STRING },
     needsPrep: { type: Type.BOOLEAN },
+    outdoor: { type: Type.BOOLEAN },
+    backupPlan: { type: Type.STRING },
   },
-  required: ['id', 'startTime', 'endTime', 'title', 'description', 'owner', 'needsPrep'],
+  required: [
+    'id',
+    'startTime',
+    'endTime',
+    'title',
+    'description',
+    'owner',
+    'needsPrep',
+    'outdoor',
+    'backupPlan',
+  ],
 };
 
 const BUDGET_ITEM_SCHEMA: Schema = {
@@ -53,8 +67,9 @@ const BUDGET_ITEM_SCHEMA: Schema = {
     description: { type: Type.STRING },
     amountInr: { type: Type.NUMBER },
     isContingency: { type: Type.BOOLEAN },
+    perGuest: { type: Type.BOOLEAN },
   },
-  required: ['id', 'category', 'description', 'amountInr', 'isContingency'],
+  required: ['id', 'category', 'description', 'amountInr', 'isContingency', 'perGuest'],
 };
 
 const CHECKLIST_ITEM_SCHEMA: Schema = {

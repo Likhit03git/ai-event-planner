@@ -49,3 +49,38 @@ SECURITY AND EFFICIENCY
 helmet with a strict Content Security Policy without inline scripts or styles, but allow framing by 'self', https://aistudio.google.com and https://*.google.com (turn off X-Frame-Options so the preview works). Rate limit /api/plan with trust proxy 1, 20kb body limit, Zod limits on every field, generic error messages, no secrets or personal data in logs, textContent only (no innerHTML). Cache identical requests in memory with a size limit, compress responses except the event stream.
 
 When done: run lint, typecheck, build, start the app, create one real plan, and fix every error. Then tell me what you actually verified.
+
+
+---
+
+Add this prompt to PROMPTS.md. Add one standout feature, "Devil's Stress Test", without breaking anything that works.
+
+Extend the schemas and Workhorse output: each budget line has perGuest (true or false); each schedule item has outdoor (true or false) and backupPlan (required if outdoor).
+
+In src/validators/stressTest.ts write pure typed functions, with no AI calls, used by the browser:
+1. 25% more guests: scale per-guest lines; report the shortfall and the maximum guests the budget can take.
+2. 20% less budget: report the shortfall and which non-contingency lines could be trimmed to cover it.
+3. 60 minute late start: shift the schedule; list items that run past the end time.
+4. Rain: list outdoor items and their backup plans; fail any without one.
+
+UI: a "Devil's Stress Test" section in the result with four scenario cards. Each shows Survives or Breaks (icon and text, not colour only), the exact numbers, and "How to survive" advice computed by code. Show a Resilience score as scenarios survived out of 4. Keyboard accessible, announced with aria-live, works at 360px. Include it in the sample plan, copy and print.
+
+Add unit tests for every scenario including edge cases (no per-guest lines, zero shortfall, midnight events). Describe the feature in the README near the top. Run lint, typecheck, tests and build, then try it in the browser.
+
+
+---
+
+Add this prompt to PROMPTS.md. Restyle only the CSS and markup structure. Do not change any logic, and keep every test passing.
+
+Style: modern glassmorphism, like a premium 2026 app.
+- Background: a dark gradient mesh (deep indigo, violet and teal blobs) made with CSS radial gradients, plus two slowly floating blurred orbs. Light theme gets a soft pastel version of the same mesh.
+- Cards: translucent panels with backdrop-filter blur(16px) and saturate(140%), a 1px light border, a subtle inner highlight, soft layered shadow and 20px radius. Add an @supports not (backdrop-filter) fallback with a solid background.
+- Panels that hold text must have a background opaque enough that text keeps contrast of at least 4.5:1 in both themes. Verify with real numbers.
+- Hero: large headline with a gradient text accent (with a solid colour fallback) and a short subtitle.
+- Buttons: gradient primary with glow on hover, a pressed state, a focus ring that is clearly visible; pill-shaped event type chips with a selected state shown by icon as well as colour.
+- Agent cards: animated status ring or pulse while working, a check icon when done, a "sent back" icon when rejected.
+- Budget bars: animated fill on load; timeline with a glowing vertical line and dots; checklist ticks with a smooth check animation; tabs with a sliding indicator.
+- Micro-interactions: cards rise slightly on hover, results fade in one after another, a short confetti-free success pulse on completion.
+- All animation must stop under prefers-reduced-motion. Keep it lightweight: no external fonts, images or libraries, no animated blur on large areas, and a small CSS file.
+- Keep the Content Security Policy strict: no inline styles or scripts.
+Test at 360px, 768px and 1440px in light and dark. Fix any overflow, unreadable text or slow animation. Run lint, tests and build.

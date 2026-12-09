@@ -5,6 +5,7 @@ export function formatInr(amount: number): string {
     maximumFractionDigits: 2,
   }).format(amount);
 }
+import { runStressTests } from '../validators/stressTest.js';
 import type { FinalPlanResult } from './types.js';
 
 function pad2(num: number): string {
@@ -146,6 +147,7 @@ export function buildCsvContent(plan: FinalPlanResult): string {
 }
 
 export function buildPlainTextSummary(plan: FinalPlanResult): string {
+  const stress = runStressTests(plan.input, plan.schedule, plan.budget);
   const lines: string[] = [
     `${plan.input.eventType} — ${plan.input.date} (${plan.input.startTime}–${plan.input.endTime})`,
     `Guests: ${String(plan.input.guests)} | City: ${plan.input.city || 'Not specified'}`,
@@ -153,19 +155,26 @@ export function buildPlainTextSummary(plan: FinalPlanResult): string {
     '',
     'SCHEDULE',
     ...plan.schedule.map(
-      (s) => `- ${s.startTime}–${s.endTime} ${s.title} (${s.owner}): ${s.description}`
+      (s) =>
+        `- ${s.startTime}–${s.endTime} ${s.title} (${s.owner}${s.outdoor ? `, Outdoor; backup: ${s.backupPlan || 'None'}` : ''}): ${s.description}`
     ),
     '',
     'BUDGET',
     ...plan.budget.map(
       (b) =>
-        `- ${b.category}${b.isContingency ? ' [Contingency]' : ''}: ${formatInr(b.amountInr)} — ${b.description}`
+        `- ${b.category}${b.isContingency ? ' [Contingency]' : ''}${b.perGuest ? ' [Per-guest]' : ''}: ${formatInr(b.amountInr)} — ${b.description}`
     ),
     '',
     'CHECKLIST',
     ...plan.checklist.map(
       (c) =>
         `- [ ] ${c.task} (${c.dueBefore}, ${c.owner}${c.relatedScheduleId ? `, ref: ${c.relatedScheduleId}` : ''})`
+    ),
+    '',
+    `DEVIL'S STRESS TEST (Resilience: ${String(stress.resilienceScore)}/${String(stress.totalScenarios)} scenarios survived)`,
+    ...stress.scenarios.map(
+      (sc) =>
+        `- ${sc.title}: ${sc.survives ? 'Survives' : 'Breaks'} | ${sc.numbersSummary} | How to survive: ${sc.howToSurvive}`
     ),
   ];
 

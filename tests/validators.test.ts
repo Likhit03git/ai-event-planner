@@ -30,6 +30,8 @@ function makePlan(overrides: Partial<WorkhorseOutput> = {}): WorkhorseOutput {
         description: 'Welcome attendees',
         owner: 'Host',
         needsPrep: true,
+        outdoor: false,
+        backupPlan: '',
       },
       {
         id: 'sched-2',
@@ -39,6 +41,8 @@ function makePlan(overrides: Partial<WorkhorseOutput> = {}): WorkhorseOutput {
         description: 'Hands-on session',
         owner: 'Trainer',
         needsPrep: false,
+        outdoor: false,
+        backupPlan: '',
       },
     ],
     budget: [
@@ -48,6 +52,7 @@ function makePlan(overrides: Partial<WorkhorseOutput> = {}): WorkhorseOutput {
         description: 'Hall + catering',
         amountInr: 9000,
         isContingency: false,
+        perGuest: true,
       },
       {
         id: 'bud-2',
@@ -55,6 +60,7 @@ function makePlan(overrides: Partial<WorkhorseOutput> = {}): WorkhorseOutput {
         description: 'Emergency buffer',
         amountInr: 1000,
         isContingency: true,
+        perGuest: false,
       },
     ],
     checklist: [
@@ -100,6 +106,7 @@ describe('validatePlanCode', () => {
             description: 'Meals',
             amountInr: -100,
             isContingency: false,
+            perGuest: true,
           },
           {
             id: 'b2',
@@ -107,6 +114,7 @@ describe('validatePlanCode', () => {
             description: 'Hall',
             amountInr: 10500,
             isContingency: false,
+            perGuest: false,
           },
           {
             id: 'b3',
@@ -114,6 +122,7 @@ describe('validatePlanCode', () => {
             description: 'Buffer',
             amountInr: 200,
             isContingency: true,
+            perGuest: false,
           },
         ],
       }),
@@ -137,6 +146,7 @@ describe('validatePlanCode', () => {
             description: 'Tea',
             amountInr: 3500,
             isContingency: false,
+            perGuest: true,
           },
           {
             id: 'b2',
@@ -144,6 +154,7 @@ describe('validatePlanCode', () => {
             description: 'Buffer',
             amountInr: 500,
             isContingency: true,
+            perGuest: false,
           },
         ],
       }),
@@ -166,6 +177,8 @@ describe('validatePlanCode', () => {
             description: 'Starts early',
             owner: 'A',
             needsPrep: false,
+            outdoor: false,
+            backupPlan: '',
           },
           {
             id: 's2',
@@ -175,6 +188,8 @@ describe('validatePlanCode', () => {
             description: 'Overlap',
             owner: 'B',
             needsPrep: false,
+            outdoor: false,
+            backupPlan: '',
           },
           {
             id: 's3',
@@ -184,6 +199,8 @@ describe('validatePlanCode', () => {
             description: 'Backwards',
             owner: 'C',
             needsPrep: false,
+            outdoor: false,
+            backupPlan: '',
           },
         ],
       }),
@@ -208,6 +225,8 @@ describe('validatePlanCode', () => {
             description: 'Main party',
             owner: 'DJ',
             needsPrep: true,
+            outdoor: true,
+            backupPlan: 'Move console under covered pavilion.',
           },
           {
             id: 's2',
@@ -217,6 +236,8 @@ describe('validatePlanCode', () => {
             description: 'Celebration',
             owner: 'Host',
             needsPrep: false,
+            outdoor: false,
+            backupPlan: '',
           },
         ],
         checklist: [

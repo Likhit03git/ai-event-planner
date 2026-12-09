@@ -11,7 +11,7 @@
     "dev": "npm run build:client && node --env-file-if-exists=.env ./node_modules/tsx/dist/cli.mjs src/index.ts",
     "build": "npm run build:server && npm run build:client",
     "build:server": "tsc -p tsconfig.server.json",
-    "build:client": "tsc -p tsconfig.client.json",
+    "build:client": "node -e \"require('node:fs').rmSync('public/dist',{recursive:true,force:true})\" && tsc -p tsconfig.client.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit",
     "lint": "eslint .",

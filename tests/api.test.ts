@@ -36,6 +36,8 @@ class MockAiCaller implements AiCaller {
               description: 'All day event',
               owner: 'Team',
               needsPrep: true,
+              outdoor: false,
+              backupPlan: '',
             },
           ],
           budget: [
@@ -45,6 +47,7 @@ class MockAiCaller implements AiCaller {
               description: 'Hall',
               amountInr: 45000,
               isContingency: false,
+              perGuest: false,
             },
             {
               id: 'bud-2',
@@ -52,6 +55,7 @@ class MockAiCaller implements AiCaller {
               description: '10% reserve',
               amountInr: 5000,
               isContingency: true,
+              perGuest: false,
             },
           ],
           checklist: [

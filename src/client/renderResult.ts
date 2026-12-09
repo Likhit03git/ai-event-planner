@@ -1,3 +1,4 @@
+import { runStressTests, type StressTestReport } from '../validators/stressTest.js';
 import { clearNode, createEl, createStatusSvg } from './dom.js';
 import { formatInr } from './exporters.js';
 import type { AdvocateIssue, FinalPlanResult } from './types.js';
@@ -170,11 +171,21 @@ export function renderPlanResult(plan: FinalPlanResult, isSample: boolean): void
       createEl('span', { className: 'timeline-time', text: `${item.startTime} – ${item.endTime}` })
     );
 
+    const badgesWrap = createEl('div', { className: 'timeline-meta' });
     if (item.needsPrep) {
       const prepBadge = createEl('span', { className: 'status-badge status-working' });
       prepBadge.appendChild(createStatusSvg('working'));
       prepBadge.appendChild(document.createTextNode(`Prep required (${item.id})`));
-      top.appendChild(prepBadge);
+      badgesWrap.appendChild(prepBadge);
+    }
+    if (item.outdoor) {
+      const outdoorBadge = createEl('span', { className: 'status-badge status-sent_back' });
+      outdoorBadge.appendChild(createStatusSvg('warn'));
+      outdoorBadge.appendChild(document.createTextNode('Outdoor'));
+      badgesWrap.appendChild(outdoorBadge);
+    }
+    if (badgesWrap.childElementCount > 0) {
+      top.appendChild(badgesWrap);
     }
 
     const title = createEl('h4', { className: 'timeline-title', text: item.title });
@@ -182,6 +193,13 @@ export function renderPlanResult(plan: FinalPlanResult, isSample: boolean): void
     const meta = createEl('div', { className: 'timeline-meta' });
     meta.appendChild(createEl('span', { text: `Owner: ${item.owner}` }));
     meta.appendChild(createEl('span', { text: `ID: ${item.id}` }));
+    if (item.outdoor) {
+      meta.appendChild(
+        createEl('span', {
+          text: `Rain backup: ${item.backupPlan || 'None provided'}`,
+        })
+      );
+    }
 
     li.append(top, title, desc, meta);
     scheduleTimeline.appendChild(li);
@@ -198,7 +216,7 @@ export function renderPlanResult(plan: FinalPlanResult, isSample: boolean): void
     const labels = createEl('div', { className: 'budget-bar-labels' });
     labels.appendChild(
       createEl('span', {
-        text: `${b.category}${b.isContingency ? ' (Contingency)' : ''}`,
+        text: `${b.category}${b.isContingency ? ' (Contingency)' : ''}${b.perGuest ? ' (Per-guest)' : ''}`,
       })
     );
     labels.appendChild(createEl('span', { text: `${formatInr(b.amountInr)} (${String(pct)}%)` }));
@@ -224,7 +242,9 @@ export function renderPlanResult(plan: FinalPlanResult, isSample: boolean): void
     const tr = createEl('tr');
     const thCat = createEl('th', { attrs: { scope: 'row' }, text: b.category });
     const tdDesc = createEl('td', { text: b.description });
-    const tdType = createEl('td', { text: b.isContingency ? 'Contingency' : 'Line item' });
+    const tdType = createEl('td', {
+      text: b.isContingency ? 'Contingency' : b.perGuest ? 'Per-guest' : 'Fixed',
+    });
     const tdAmt = createEl('td', { className: 'num-col', text: formatInr(b.amountInr) });
     const tdPct = createEl('td', { className: 'num-col', text: `${String(pct)}%` });
     tr.append(thCat, tdDesc, tdType, tdAmt, tdPct);
@@ -349,4 +369,148 @@ export function renderPlanResult(plan: FinalPlanResult, isSample: boolean): void
   );
 
   advocateReportBody.append(beforeBlock, fixBlock, afterBlock);
+
+  renderStressTestSection(plan);
+}
+
+function activateSectionTab(tabId: string): void {
+  const tabBtn = document.getElementById(tabId);
+  if (tabBtn instanceof HTMLButtonElement) {
+    tabBtn.click();
+    tabBtn.focus();
+  }
+}
+
+function buildScenarioCard(options: {
+  title: string;
+  survives: boolean;
+  numbersSummary: string;
+  howToSurvive: string;
+  details: string[];
+  jumpTabId: string;
+  jumpLabel: string;
+}): HTMLElement {
+  const card = createEl('article', { className: 'stress-card' });
+  const head = createEl('div', { className: 'stress-card-head' });
+  head.appendChild(createEl('h4', { className: 'stress-card-title', text: options.title }));
+
+  const badge = createEl('span', {
+    className: options.survives ? 'status-badge status-done' : 'status-badge severity-high',
+  });
+  badge.appendChild(createStatusSvg(options.survives ? 'done' : 'warn'));
+  badge.appendChild(document.createTextNode(options.survives ? 'Survives' : 'Breaks'));
+  head.appendChild(badge);
+
+  const numbers = createEl('p', { className: 'stress-numbers', text: options.numbersSummary });
+  card.append(head, numbers);
+
+  if (options.details.length > 0) {
+    const ul = createEl('ul', { className: 'stress-details-list' });
+    for (const line of options.details) {
+      ul.appendChild(createEl('li', { text: line }));
+    }
+    card.appendChild(ul);
+  }
+
+  const advice = createEl('p', { className: 'stress-advice' });
+  advice.appendChild(createEl('strong', { text: 'How to survive: ' }));
+  advice.appendChild(document.createTextNode(options.howToSurvive));
+  card.appendChild(advice);
+
+  const actions = createEl('div', { className: 'stress-card-actions' });
+  const jumpBtn = createEl('button', {
+    className: 'btn btn-secondary stress-jump-btn',
+    text: options.jumpLabel,
+    attrs: { type: 'button' },
+  });
+  jumpBtn.addEventListener('click', () => {
+    activateSectionTab(options.jumpTabId);
+  });
+  actions.appendChild(jumpBtn);
+  card.appendChild(actions);
+
+  return card;
+}
+
+function renderStressTestSection(plan: FinalPlanResult): StressTestReport {
+  const report = runStressTests(plan.input, plan.schedule, plan.budget);
+  const badge = document.getElementById('stress-resilience-badge');
+  const grid = document.getElementById('stress-test-grid');
+  if (!badge || !grid) {
+    return report;
+  }
+
+  badge.textContent = `Resilience score: ${String(report.resilienceScore)} / ${String(report.totalScenarios)} scenarios survived`;
+  clearNode(grid);
+
+  const guestDetails: string[] = [
+    `Scaled guests: ${String(report.moreGuests.originalGuests)} -> ${String(report.moreGuests.scaledGuests)}`,
+    `Shortfall: ${formatInr(report.moreGuests.shortfallInr)}`,
+    `Max guests budget can take: ${report.moreGuests.maxGuests === null ? 'Unlimited (no per-guest lines)' : String(report.moreGuests.maxGuests)}`,
+  ];
+
+  const budgetDetails: string[] = [
+    `Shortfall at -20% budget: ${formatInr(report.lessBudget.shortfallInr)}`,
+    ...report.lessBudget.trimSuggestions.map(
+      (t) =>
+        `Trim ${t.category}: -${formatInr(t.suggestedTrimInr)} (from ${formatInr(t.currentAmountInr)})`
+    ),
+  ];
+
+  const lateDetails: string[] =
+    report.lateStart.overrunningItems.length > 0
+      ? report.lateStart.overrunningItems.map(
+          (o) =>
+            `${o.title}: ${o.originalRange} -> ${o.shiftedRange} (+${String(o.overrunMinutes)} min past ${report.lateStart.eventEndTime})`
+        )
+      : [`All shifted items finish by ${report.lateStart.eventEndTime}.`];
+
+  const rainDetails: string[] =
+    report.rain.outdoorItems.length > 0
+      ? report.rain.outdoorItems.map(
+          (r) =>
+            `${r.title} (${r.timeRange}): ${r.hasBackup ? r.backupPlan : 'MISSING BACKUP PLAN'}`
+        )
+      : ['No outdoor schedule items; indoor rain risk is low.'];
+
+  grid.append(
+    buildScenarioCard({
+      title: report.moreGuests.title,
+      survives: report.moreGuests.survives,
+      numbersSummary: report.moreGuests.numbersSummary,
+      howToSurvive: report.moreGuests.howToSurvive,
+      details: guestDetails,
+      jumpTabId: 'tab-budget',
+      jumpLabel: 'Review Budget',
+    }),
+    buildScenarioCard({
+      title: report.lessBudget.title,
+      survives: report.lessBudget.survives,
+      numbersSummary: report.lessBudget.numbersSummary,
+      howToSurvive: report.lessBudget.howToSurvive,
+      details: budgetDetails,
+      jumpTabId: 'tab-budget',
+      jumpLabel: 'Inspect Budget Lines',
+    }),
+    buildScenarioCard({
+      title: report.lateStart.title,
+      survives: report.lateStart.survives,
+      numbersSummary: report.lateStart.numbersSummary,
+      howToSurvive: report.lateStart.howToSurvive,
+      details: lateDetails,
+      jumpTabId: 'tab-schedule',
+      jumpLabel: 'Review Schedule',
+    }),
+    buildScenarioCard({
+      title: report.rain.title,
+      survives: report.rain.survives,
+      numbersSummary: report.rain.numbersSummary,
+      howToSurvive: report.rain.howToSurvive,
+      details: rainDetails,
+      jumpTabId: 'tab-schedule',
+      jumpLabel: 'Check Outdoor Slots',
+    })
+  );
+
+  return report;
 }

@@ -197,6 +197,15 @@ export function validatePlanCode(
         });
       }
 
+      if (item.outdoor && item.backupPlan.trim().length < 3) {
+        errors.push({
+          level: 'error',
+          section: 'schedule',
+          code: 'MISSING_OUTDOOR_BACKUP',
+          message: `Outdoor schedule item "${item.title}" is missing a rain/weather backupPlan.`,
+        });
+      }
+
       validSlots.push({
         id: item.id,
         title: item.title,

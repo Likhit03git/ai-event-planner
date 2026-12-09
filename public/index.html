@@ -6,9 +6,13 @@
     <meta name="color-scheme" content="light dark" />
     <title>AI Event Planner</title>
     <link rel="stylesheet" href="/styles.css" />
-    <script type="module" src="/dist/main.js"></script>
+    <script type="module" src="/dist/client/main.js"></script>
   </head>
   <body>
+    <div class="bg-mesh" aria-hidden="true">
+      <span class="bg-orb bg-orb-1"></span>
+      <span class="bg-orb bg-orb-2"></span>
+    </div>
     <a class="skip-link" href="#main-heading">Skip to main content</a>
 
     <header class="site-header">
@@ -72,10 +76,12 @@
 
     <main id="main-content" class="container main-layout">
       <section class="intro-banner" aria-labelledby="main-heading">
-        <h1 id="main-heading" tabindex="-1">Plan a practical, audited event in minutes</h1>
+        <h1 id="main-heading" tabindex="-1">
+          Plan a <span class="hero-accent">practical, audited event</span> in minutes
+        </h1>
         <p class="intro-copy">
-          Three specialised AI agents collaborate on your schedule, INR budget split, and prep
-          checklist, verified by deterministic code checks.
+          Three AI agents collaborate on your schedule, INR budget split, and prep checklist,
+          stress-tested with deterministic code checks.
         </p>
       </section>
 
@@ -131,7 +137,23 @@
                   checked
                   class="visually-hidden chip-radio"
                 />
-                <label for="type-fest" class="chip-label">College fest</label>
+                <label for="type-fest" class="chip-label">
+                  <svg
+                    class="chip-check"
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M20 6 9 17l-5-5"></path>
+                  </svg>
+                  <span>College fest</span>
+                </label>
               </div>
               <div class="chip-option">
                 <input
@@ -141,7 +163,23 @@
                   value="Workshop"
                   class="visually-hidden chip-radio"
                 />
-                <label for="type-workshop" class="chip-label">Workshop</label>
+                <label for="type-workshop" class="chip-label">
+                  <svg
+                    class="chip-check"
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M20 6 9 17l-5-5"></path>
+                  </svg>
+                  <span>Workshop</span>
+                </label>
               </div>
               <div class="chip-option">
                 <input
@@ -151,7 +189,23 @@
                   value="Birthday"
                   class="visually-hidden chip-radio"
                 />
-                <label for="type-birthday" class="chip-label">Birthday</label>
+                <label for="type-birthday" class="chip-label">
+                  <svg
+                    class="chip-check"
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M20 6 9 17l-5-5"></path>
+                  </svg>
+                  <span>Birthday</span>
+                </label>
               </div>
               <div class="chip-option">
                 <input
@@ -161,7 +215,23 @@
                   value="Other"
                   class="visually-hidden chip-radio"
                 />
-                <label for="type-other" class="chip-label">Other</label>
+                <label for="type-other" class="chip-label">
+                  <svg
+                    class="chip-check"
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M20 6 9 17l-5-5"></path>
+                  </svg>
+                  <span>Other</span>
+                </label>
               </div>
             </div>
           </fieldset>
@@ -526,6 +596,30 @@
             <span class="metric-sub" id="metric-calls-used">—</span>
           </div>
         </div>
+
+        <section
+          id="stress-test-section"
+          class="card stress-test-section"
+          aria-labelledby="stress-test-heading"
+        >
+          <div class="section-title-row">
+            <div>
+              <h3 id="stress-test-heading" class="stress-heading">Devil's Stress Test</h3>
+              <p class="agent-role">
+                Deterministic what-if resilience checks across guest, budget, delay, and rain shocks
+              </p>
+            </div>
+            <span
+              id="stress-resilience-badge"
+              class="resilience-pill"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              Resilience: 0 / 4 scenarios survived
+            </span>
+          </div>
+          <div id="stress-test-grid" class="stress-test-grid"></div>
+        </section>
 
         <div class="tabs-shell">
           <div class="tablist" role="tablist" aria-label="Event plan sections">

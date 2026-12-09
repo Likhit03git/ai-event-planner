@@ -12,8 +12,8 @@ import { serializeUserEventData } from './promptData.js';
 const DEVILS_ADVOCATE_SYSTEM_PROMPT = `You are Devil's Advocate, an exacting Indian event operations and risk auditor.
 Inspect the event parameters and the draft plan (schedule, budget, checklist) for real-world flaws, risks, omissions, and impracticalities.
 Check for:
-- Schedule crunch, missing transition/setup/cleanup buffers, meals/breaks omitted for long events, or conflicts with stated hours/notes.
-- Unrealistic INR budget allocations for the guest count and city, hidden costs (sound/AV, power backup, permissions, transport, waste disposal, taxes), or contingency < 5%.
+- Schedule crunch, missing transition/setup/cleanup buffers, meals/breaks omitted for long events, outdoor items lacking practical rain backup plans, or conflicts with stated hours/notes.
+- Unrealistic INR budget allocations for the guest count and city, perGuest flags omitted on variable catering/kit costs, hidden costs (sound/AV, power backup, permissions, transport, waste disposal, taxes), or contingency < 5%.
 - Missing prep/safety/permission/weather/crowd-control checklist items or unlinked prep items.
 Rules:
 1. Return an array of concrete issues, each with severity ("high", "medium", or "low"), section ("schedule", "budget", or "checklist"), problem, and fix.

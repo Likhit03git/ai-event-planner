@@ -16,15 +16,27 @@ export type MastermindOutput = z.infer<typeof MastermindOutputSchema>;
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export const ScheduleItemSchema = z.object({
-  id: z.string().trim().min(1).max(32),
-  startTime: z.string().trim().regex(TIME_PATTERN),
-  endTime: z.string().trim().regex(TIME_PATTERN),
-  title: z.string().trim().min(2).max(120),
-  description: z.string().trim().min(2).max(350),
-  owner: z.string().trim().min(1).max(80),
-  needsPrep: z.boolean(),
-});
+export const ScheduleItemSchema = z
+  .object({
+    id: z.string().trim().min(1).max(32),
+    startTime: z.string().trim().regex(TIME_PATTERN),
+    endTime: z.string().trim().regex(TIME_PATTERN),
+    title: z.string().trim().min(2).max(120),
+    description: z.string().trim().min(2).max(350),
+    owner: z.string().trim().min(1).max(80),
+    needsPrep: z.boolean(),
+    outdoor: z.boolean(),
+    backupPlan: z.string().trim().max(300),
+  })
+  .superRefine((item, ctx) => {
+    if (item.outdoor && item.backupPlan.trim().length < 3) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['backupPlan'],
+        message: 'Outdoor schedule items require a non-empty backupPlan',
+      });
+    }
+  });
 export type ScheduleItem = z.infer<typeof ScheduleItemSchema>;
 
 export const BudgetItemSchema = z.object({
@@ -33,6 +45,7 @@ export const BudgetItemSchema = z.object({
   description: z.string().trim().min(2).max(250),
   amountInr: z.number().finite().min(0).max(100_000_000),
   isContingency: z.boolean(),
+  perGuest: z.boolean(),
 });
 export type BudgetItem = z.infer<typeof BudgetItemSchema>;
 

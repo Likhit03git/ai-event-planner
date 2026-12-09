@@ -30,6 +30,8 @@ export interface ScheduleItem {
   description: string;
   owner: string;
   needsPrep: boolean;
+  outdoor: boolean;
+  backupPlan: string;
 }
 
 export interface BudgetItem {
@@ -38,6 +40,7 @@ export interface BudgetItem {
   description: string;
   amountInr: number;
   isContingency: boolean;
+  perGuest: boolean;
 }
 
 export interface ChecklistItem {

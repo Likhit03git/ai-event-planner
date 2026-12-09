@@ -60,6 +60,8 @@ describe('orchestrateEventPlan', () => {
             description: 'All day workshop',
             owner: 'Lead',
             needsPrep: true,
+            outdoor: false,
+            backupPlan: '',
           },
         ],
         budget: [
@@ -69,6 +71,7 @@ describe('orchestrateEventPlan', () => {
             description: 'Hall + meals',
             amountInr: 36000,
             isContingency: false,
+            perGuest: true,
           },
           {
             id: 'bud-2',
@@ -76,6 +79,7 @@ describe('orchestrateEventPlan', () => {
             description: 'Buffer',
             amountInr: 4000,
             isContingency: true,
+            perGuest: false,
           },
         ],
         checklist: [
@@ -131,6 +135,8 @@ describe('orchestrateEventPlan', () => {
             description: 'Main session',
             owner: 'Lead',
             needsPrep: true,
+            outdoor: false,
+            backupPlan: '',
           },
         ],
         budget: [
@@ -140,6 +146,7 @@ describe('orchestrateEventPlan', () => {
             description: 'Venue',
             amountInr: 39500,
             isContingency: false,
+            perGuest: false,
           },
           {
             id: 'bud-2',
@@ -147,6 +154,7 @@ describe('orchestrateEventPlan', () => {
             description: 'Too small',
             amountInr: 500,
             isContingency: true,
+            perGuest: false,
           },
         ],
         checklist: [
@@ -180,6 +188,7 @@ describe('orchestrateEventPlan', () => {
             description: 'Venue + 5G router',
             amountInr: 37000,
             isContingency: false,
+            perGuest: false,
           },
           {
             id: 'bud-2',
@@ -187,6 +196,7 @@ describe('orchestrateEventPlan', () => {
             description: '7.5% buffer',
             amountInr: 3000,
             isContingency: true,
+            perGuest: false,
           },
         ],
       },
