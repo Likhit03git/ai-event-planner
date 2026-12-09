@@ -427,6 +427,9 @@ function main(): void {
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (activeAbortController) {
+      return;
+    }
     const { payload, firstInvalid } = readAndValidateForm(form, getEventType);
     if (!payload) {
       firstInvalid?.focus();

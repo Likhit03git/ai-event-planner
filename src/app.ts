@@ -77,6 +77,9 @@ export function createApp(options: AppOptions = {}): Express {
   app.use('/api/plan', planRateLimiter);
   app.use('/api', createHealthRouter());
   app.use('/api', createPlanRouter({ ai, cache }));
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
 
   app.use(express.static(publicDir, { maxAge: '1h', etag: true }));
 

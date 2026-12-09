@@ -93,11 +93,18 @@ export class GeminiAiCaller implements AiCaller {
   private client: GoogleGenAI | null = null;
   private readonly model: string;
   private readonly timeoutMs: number;
+  private readonly retryBaseDelayMs: number;
 
-  constructor(options?: { apiKey?: string; model?: string; timeoutMs?: number }) {
+  constructor(options?: {
+    apiKey?: string;
+    model?: string;
+    timeoutMs?: number;
+    retryBaseDelayMs?: number;
+  }) {
     const envModel = process.env.GEMINI_MODEL?.trim();
     this.model = options?.model ?? (envModel && envModel.length > 0 ? envModel : DEFAULT_MODEL);
     this.timeoutMs = options?.timeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
+    this.retryBaseDelayMs = options?.retryBaseDelayMs ?? RETRY_BASE_DELAY_MS;
     const key = options?.apiKey ?? process.env.GEMINI_API_KEY?.trim();
     if (key && key.length > 0) {
       this.client = new GoogleGenAI({ apiKey: key });
@@ -214,8 +221,8 @@ export class GeminiAiCaller implements AiCaller {
         }
         if (isRetryableHttpError(err) && transientAttempt < maxTransientRetries) {
           transientAttempt += 1;
-          const jitter = Math.floor(Math.random() * 250);
-          const delayMs = RETRY_BASE_DELAY_MS * Math.pow(2, transientAttempt - 1) + jitter;
+          const jitter = Math.floor(Math.random() * Math.min(250, this.retryBaseDelayMs));
+          const delayMs = this.retryBaseDelayMs * Math.pow(2, transientAttempt - 1) + jitter;
           await sleepWithSignal(delayMs, params.signal);
           continue;
         }

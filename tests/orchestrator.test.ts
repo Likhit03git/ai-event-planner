@@ -231,4 +231,86 @@ describe('orchestrateEventPlan', () => {
     expect(result.warnings.some((w) => w.code === 'UNRESOLVED_MEDIUM')).toBe(true);
     expect(events.some((e) => e.type === 'fix_started')).toBe(true);
   });
+
+  it('surfaces still-failing validator errors as warnings after 5 model calls without looping', async () => {
+    const ai = new SequenceMockAi([
+      {
+        steps: [
+          { id: 's1', section: 'schedule', instructions: 'Build schedule' },
+          { id: 's2', section: 'budget', instructions: 'Build budget' },
+          { id: 's3', section: 'checklist', instructions: 'Build checklist' },
+        ],
+      },
+      {
+        schedule: [
+          {
+            id: 'sched-1',
+            startTime: '10:00',
+            endTime: '17:00',
+            title: 'Workshop',
+            description: 'Main session',
+            owner: 'Lead',
+            needsPrep: true,
+            outdoor: false,
+            backupPlan: '',
+          },
+        ],
+        budget: [
+          {
+            id: 'bud-1',
+            category: 'Venue',
+            description: 'Hall',
+            amountInr: 45000,
+            isContingency: false,
+            perGuest: false,
+          },
+        ],
+        checklist: [
+          {
+            id: 'chk-1',
+            task: 'Setup room',
+            category: 'Logistics',
+            dueBefore: '1 day before',
+            owner: 'Lead',
+            relatedScheduleId: 'sched-1',
+          },
+        ],
+      },
+      { issues: [] },
+      // Workhorse fix still exceeds budget and omits contingency -> validator errors persist!
+      {
+        budget: [
+          {
+            id: 'bud-1',
+            category: 'Venue',
+            description: 'Still over budget',
+            amountInr: 42000,
+            isContingency: false,
+            perGuest: false,
+          },
+        ],
+      },
+      { issues: [] },
+    ]);
+
+    const result = await orchestrateEventPlan(makeValidInput(), ai, () => undefined);
+    expect(ai.calls).toHaveLength(5);
+    expect(result.advocateReport.modelCallsUsed).toBe(5);
+    expect(result.advocateReport.afterValidatorErrors.length).toBeGreaterThan(0);
+    expect(result.warnings.some((w) => w.code === 'UNRESOLVED_BUDGET_EXCEEDED')).toBe(true);
+    expect(result.warnings.some((w) => w.code === 'UNRESOLVED_INSUFFICIENT_CONTINGENCY')).toBe(
+      true
+    );
+  });
+
+  it('stops immediately when AbortSignal is triggered', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const ai = new SequenceMockAi([]);
+
+    await expect(
+      orchestrateEventPlan(makeValidInput(), ai, () => undefined, controller.signal)
+    ).rejects.toThrow();
+    expect(ai.calls).toHaveLength(0);
+  });
 });

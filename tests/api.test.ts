@@ -25,6 +25,10 @@ class MockAiCaller implements AiCaller {
       );
     }
     if (params.agentName === 'Workhorse') {
+      const m = /"budgetInr":\s*(\d+)/.exec(params.userContent);
+      const budget = m?.[1] ? Number(m[1]) : 50000;
+      const contingency = Math.round(budget * 0.1);
+      const main = budget - contingency;
       return Promise.resolve(
         params.zodSchema.parse({
           schedule: [
@@ -45,7 +49,7 @@ class MockAiCaller implements AiCaller {
               id: 'bud-1',
               category: 'Venue',
               description: 'Hall',
-              amountInr: 45000,
+              amountInr: main,
               isContingency: false,
               perGuest: false,
             },
@@ -53,7 +57,7 @@ class MockAiCaller implements AiCaller {
               id: 'bud-2',
               category: 'Contingency Reserve',
               description: '10% reserve',
-              amountInr: 5000,
+              amountInr: contingency,
               isContingency: true,
               perGuest: false,
             },
@@ -161,5 +165,35 @@ describe('Express API & Security headers', () => {
     const limitedRes = await request(app).post('/api/plan').send(payload);
     expect(limitedRes.status).toBe(429);
     expect(limitedRes.body).toHaveProperty('error');
+  });
+
+  it('warns when budget is INR 500 for 1000 guests and enforces 20kb limit & 404 API isolation', async () => {
+    const app = createApp({ ai: new MockAiCaller() });
+
+    const lowBudgetRes = await request(app).post('/api/plan').send({
+      eventType: 'Workshop',
+      date: '2027-04-01',
+      budgetInr: 500,
+      guests: 1000,
+      startTime: '10:00',
+      endTime: '17:00',
+    });
+    expect(lowBudgetRes.status).toBe(200);
+    expect(lowBudgetRes.text).toContain('LOW_PER_GUEST_BUDGET');
+
+    const hugeNotes = 'x'.repeat(22_000);
+    const largeRes = await request(app).post('/api/plan').send({
+      eventType: 'Workshop',
+      date: '2027-04-01',
+      budgetInr: 50000,
+      guests: 50,
+      notes: hugeNotes,
+    });
+    expect(largeRes.status).toBe(413);
+    expect(largeRes.body).toEqual({ error: 'Request payload is too large.' });
+
+    const notFoundApi = await request(app).get('/api/does-not-exist');
+    expect(notFoundApi.status).toBe(404);
+    expect(notFoundApi.body).toEqual({ error: 'API endpoint not found.' });
   });
 });

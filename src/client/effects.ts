@@ -30,7 +30,7 @@ export function renderAnimatedMetric(
     const elapsed = now - start;
     const progress = Math.min(1, elapsed / durationMs);
     const eased = 1 - Math.pow(1 - progress, 3);
-    const current = Math.round(targetNumber * eased);
+    const current = Math.round(targetNumber * eased * 100) / 100;
     visualSpan.textContent = progress >= 1 ? finalText : formatValue(current);
     if (progress < 1) {
       window.requestAnimationFrame(step);

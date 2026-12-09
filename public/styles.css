@@ -1883,10 +1883,23 @@ progress {
   gap: 0.65rem;
 }
 
+.timeline-title,
+.timeline-desc,
+.stress-numbers,
+.stress-advice,
+.issue-problem,
+.issue-fix,
+.agent-detail,
+.chat-text,
+.tab-btn {
+  overflow-wrap: anywhere;
+}
+
 .shortcut-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
   padding: 0.6rem 0.75rem;
   border-radius: var(--radius-sm);
   background-color: var(--subtle-bg);

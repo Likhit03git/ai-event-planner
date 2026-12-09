@@ -50,4 +50,26 @@ describe('exporters', () => {
     expect(ics).toContain('DTSTART:20270120T180000Z');
     expect(ics).toContain('DTEND:20270120T190000Z');
   });
+
+  it('escapes special ICS characters (comma, semicolon, newline) cleanly', () => {
+    const plan = buildSamplePlan();
+    plan.input.city = 'Bengaluru, KA';
+    plan.schedule = [
+      {
+        id: 's1',
+        startTime: '10:00',
+        endTime: '11:00',
+        title: 'Keynote; Opening',
+        description: 'Line 1\nLine 2',
+        owner: 'Host',
+        needsPrep: false,
+        outdoor: false,
+        backupPlan: '',
+      },
+    ];
+    const ics = buildIcsContent(plan);
+    expect(ics).toContain('Keynote\\; Opening');
+    expect(ics).toContain('Line 1\\nLine 2');
+    expect(ics).toContain('LOCATION:Bengaluru\\, KA');
+  });
 });
