@@ -28,9 +28,7 @@ export function isValidCalendarDate(dateStr: string): boolean {
   }
   const utc = new Date(Date.UTC(year, month - 1, day));
   return (
-    utc.getUTCFullYear() === year &&
-    utc.getUTCMonth() === month - 1 &&
-    utc.getUTCDate() === day
+    utc.getUTCFullYear() === year && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day
   );
 }
 

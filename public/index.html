@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>AI Event Planner</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/dist/main.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-heading">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="24"
+              height="24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+              <path d="m9 16 2 2 4-4"></path>
+            </svg>
+          </span>
+          <div>
+            <p class="brand-title">AI Event Planner</p>
+            <p class="brand-subtitle">Mastermind, Workhorse &amp; Devil's Advocate</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          id="theme-toggle"
+          class="btn btn-secondary theme-toggle"
+          aria-pressed="false"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <span id="theme-toggle-label">Switch theme</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main-content" class="container main-layout">
+      <section class="intro-banner" aria-labelledby="main-heading">
+        <h1 id="main-heading" tabindex="-1">Plan a practical, audited event in minutes</h1>
+        <p class="intro-copy">
+          Three specialised AI agents collaborate on your schedule, INR budget split, and prep
+          checklist, verified by deterministic code checks.
+        </p>
+      </section>
+
+      <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+      <section class="card form-card" aria-labelledby="form-heading">
+        <div class="card-header-row">
+          <h2 id="form-heading">Event Details</h2>
+          <button type="button" id="view-sample-btn" class="btn btn-secondary">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <span>View sample</span>
+          </button>
+        </div>
+
+        <div class="examples-bar" aria-label="One-click example presets">
+          <span class="examples-label">Quick examples:</span>
+          <div class="examples-list">
+            <button type="button" class="btn btn-chip example-btn" data-example="fest">
+              College fest (500 guests)
+            </button>
+            <button type="button" class="btn btn-chip example-btn" data-example="workshop">
+              Workshop (80 guests)
+            </button>
+            <button type="button" class="btn btn-chip example-btn" data-example="birthday">
+              Birthday (60 guests)
+            </button>
+          </div>
+        </div>
+
+        <form id="planner-form" novalidate>
+          <fieldset class="fieldset-reset">
+            <legend class="field-label">Event type <span aria-hidden="true">*</span></legend>
+            <div class="chip-group">
+              <div class="chip-option">
+                <input
+                  type="radio"
+                  id="type-fest"
+                  name="eventType"
+                  value="College fest"
+                  checked
+                  class="visually-hidden chip-radio"
+                />
+                <label for="type-fest" class="chip-label">College fest</label>
+              </div>
+              <div class="chip-option">
+                <input
+                  type="radio"
+                  id="type-workshop"
+                  name="eventType"
+                  value="Workshop"
+                  class="visually-hidden chip-radio"
+                />
+                <label for="type-workshop" class="chip-label">Workshop</label>
+              </div>
+              <div class="chip-option">
+                <input
+                  type="radio"
+                  id="type-birthday"
+                  name="eventType"
+                  value="Birthday"
+                  class="visually-hidden chip-radio"
+                />
+                <label for="type-birthday" class="chip-label">Birthday</label>
+              </div>
+              <div class="chip-option">
+                <input
+                  type="radio"
+                  id="type-other"
+                  name="eventType"
+                  value="Other"
+                  class="visually-hidden chip-radio"
+                />
+                <label for="type-other" class="chip-label">Other</label>
+              </div>
+            </div>
+          </fieldset>
+
+          <div id="other-type-group" class="form-field hidden">
+            <label for="otherEventType" class="field-label">
+              Custom event type <span aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="otherEventType"
+              name="otherEventType"
+              maxlength="80"
+              placeholder="e.g. Community Hackathon"
+              data-error="otherEventType-error"
+              aria-invalid="false"
+            />
+            <p id="otherEventType-error" class="error-msg" hidden></p>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="event-date" class="field-label">
+                Event date <span aria-hidden="true">*</span>
+              </label>
+              <span id="event-date-hint" class="field-hint">Today or later (IST)</span>
+              <input
+                type="date"
+                id="event-date"
+                name="date"
+                required
+                aria-describedby="event-date-hint"
+                data-error="event-date-error"
+                aria-invalid="false"
+              />
+              <p id="event-date-error" class="error-msg" hidden></p>
+            </div>
+
+            <div class="form-field">
+              <label for="budget-inr" class="field-label">
+                Budget (INR) <span aria-hidden="true">*</span>
+              </label>
+              <span id="budget-inr-hint" class="field-hint">Total budget in ₹ (minimum 1)</span>
+              <input
+                type="number"
+                id="budget-inr"
+                name="budgetInr"
+                min="1"
+                max="100000000"
+                step="1"
+                required
+                placeholder="50000"
+                aria-describedby="budget-inr-hint"
+                data-error="budget-inr-error"
+                aria-invalid="false"
+              />
+              <p id="budget-inr-error" class="error-msg" hidden></p>
+            </div>
+
+            <div class="form-field">
+              <label for="guests-count" class="field-label">
+                Number of guests <span aria-hidden="true">*</span>
+              </label>
+              <span id="guests-hint" class="field-hint">1 to 5000 guests</span>
+              <input
+                type="number"
+                id="guests-count"
+                name="guests"
+                min="1"
+                max="5000"
+                step="1"
+                required
+                placeholder="100"
+                aria-describedby="guests-hint"
+                data-error="guests-error"
+                aria-invalid="false"
+              />
+              <p id="guests-error" class="error-msg" hidden></p>
+            </div>
+
+            <div class="form-field">
+              <label for="start-time" class="field-label">
+                Start time <span aria-hidden="true">*</span>
+              </label>
+              <input
+                type="time"
+                id="start-time"
+                name="startTime"
+                value="10:00"
+                required
+                data-error="start-time-error"
+                aria-invalid="false"
+              />
+              <p id="start-time-error" class="error-msg" hidden></p>
+            </div>
+
+            <div class="form-field">
+              <label for="end-time" class="field-label">
+                End time <span aria-hidden="true">*</span>
+              </label>
+              <span id="end-time-hint" class="field-hint"
+                >Earlier than start means after midnight</span
+              >
+              <input
+                type="time"
+                id="end-time"
+                name="endTime"
+                value="17:00"
+                required
+                aria-describedby="end-time-hint"
+                data-error="end-time-error"
+                aria-invalid="false"
+              />
+              <p id="end-time-error" class="error-msg" hidden></p>
+            </div>
+
+            <div class="form-field">
+              <label for="event-city" class="field-label">City (optional)</label>
+              <input
+                type="text"
+                id="event-city"
+                name="city"
+                maxlength="80"
+                placeholder="e.g. Bengaluru"
+                data-error="city-error"
+                aria-invalid="false"
+              />
+              <p id="city-error" class="error-msg" hidden></p>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="event-notes" class="field-label">Notes &amp; preferences (optional)</label>
+            <span id="notes-hint" class="field-hint">Max 500 characters</span>
+            <textarea
+              id="event-notes"
+              name="notes"
+              rows="3"
+              maxlength="500"
+              placeholder="Dietary needs, venue constraints, stage setup, accessibility needs..."
+              aria-describedby="notes-hint"
+              data-error="notes-error"
+              aria-invalid="false"
+            ></textarea>
+            <p id="notes-error" class="error-msg" hidden></p>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="generate-btn" class="btn btn-primary">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+              <span>Generate AI Plan</span>
+            </button>
+            <button type="button" id="cancel-btn" class="btn btn-danger" hidden>
+              Cancel generation
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section id="error-banner" class="card alert-card alert-error" role="alert" hidden>
+        <div class="alert-content">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <p id="error-banner-text"></p>
+        </div>
+        <button type="button" id="retry-btn" class="btn btn-secondary">Retry</button>
+      </section>
+
+      <section id="agents-section" class="agents-section" aria-labelledby="agents-heading">
+        <div class="section-title-row">
+          <h2 id="agents-heading">Agent Team Progress</h2>
+          <span id="model-calls-badge" class="meta-pill">0 / 5 model calls</span>
+        </div>
+
+        <div class="agents-grid" aria-live="polite" aria-atomic="false">
+          <article class="card agent-card" id="agent-card-mastermind" data-status="waiting">
+            <div class="agent-card-top">
+              <div class="agent-identity">
+                <span class="agent-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path
+                      d="M12 2a4 4 0 0 1 4 4c0 1.95-1.4 3.58-3.25 3.93L12 22l-.75-12.07A4.001 4.001 0 0 1 12 2Z"
+                    ></path>
+                    <path d="M5 10a7 7 0 0 1 14 0"></path>
+                  </svg>
+                </span>
+                <div>
+                  <h3>Mastermind</h3>
+                  <p class="agent-role">Breaks task into steps</p>
+                </div>
+              </div>
+              <span class="status-badge status-waiting" id="status-mastermind">Waiting</span>
+            </div>
+            <p class="agent-detail" id="detail-mastermind">Ready to decompose the plan.</p>
+          </article>
+
+          <article class="card agent-card" id="agent-card-workhorse" data-status="waiting">
+            <div class="agent-card-top">
+              <div class="agent-identity">
+                <span class="agent-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path
+                      d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"
+                    ></path>
+                  </svg>
+                </span>
+                <div>
+                  <h3>Workhorse</h3>
+                  <p class="agent-role">Executes assigned steps</p>
+                </div>
+              </div>
+              <span class="status-badge status-waiting" id="status-workhorse">Waiting</span>
+            </div>
+            <p class="agent-detail" id="detail-workhorse">Waiting for Mastermind steps.</p>
+          </article>
+
+          <article class="card agent-card" id="agent-card-advocate" data-status="waiting">
+            <div class="agent-card-top">
+              <div class="agent-identity">
+                <span class="agent-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <path d="M12 8v4"></path>
+                    <path d="M12 16h.01"></path>
+                  </svg>
+                </span>
+                <div>
+                  <h3>Devil's Advocate</h3>
+                  <p class="agent-role">Audits risks &amp; sends fixes</p>
+                </div>
+              </div>
+              <span class="status-badge status-waiting" id="status-advocate">Waiting</span>
+            </div>
+            <p class="agent-detail" id="detail-advocate">Waiting to verify draft plan.</p>
+          </article>
+        </div>
+
+        <div id="live-steps-panel" class="card live-steps-card" hidden>
+          <h3>Mastermind Assignments</h3>
+          <ol id="live-steps-list" class="steps-list"></ol>
+        </div>
+      </section>
+
+      <section id="result-section" class="result-section" aria-labelledby="result-heading" hidden>
+        <div id="sample-banner" class="card alert-card alert-sample" hidden>
+          <div class="alert-content">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <p>
+              <strong>Sample, not AI generated</strong> — Static preview demonstrating plan layout
+              and tools.
+            </p>
+          </div>
+        </div>
+
+        <div class="result-header card">
+          <div>
+            <h2 id="result-heading">Event Plan</h2>
+            <p id="result-meta" class="result-meta"></p>
+          </div>
+          <div class="result-toolbar">
+            <button type="button" id="edit-replan-btn" class="btn btn-secondary">
+              Edit &amp; replan
+            </button>
+            <button type="button" id="download-ics-btn" class="btn btn-secondary">
+              Download .ics
+            </button>
+            <button type="button" id="download-csv-btn" class="btn btn-secondary">
+              Download CSV
+            </button>
+            <button type="button" id="copy-plan-btn" class="btn btn-secondary">Copy</button>
+            <button type="button" id="print-plan-btn" class="btn btn-secondary">Print</button>
+          </div>
+        </div>
+
+        <div id="warnings-container" class="warnings-stack" hidden></div>
+
+        <div class="summary-grid" aria-label="Plan summary metrics">
+          <div class="card metric-card">
+            <span class="metric-label">Total Allocated</span>
+            <strong class="metric-value" id="metric-total">—</strong>
+            <span class="metric-sub" id="metric-budget-cap">—</span>
+          </div>
+          <div class="card metric-card">
+            <span class="metric-label">Remaining Buffer</span>
+            <strong class="metric-value" id="metric-remaining">—</strong>
+            <span class="metric-sub" id="metric-contingency">—</span>
+          </div>
+          <div class="card metric-card">
+            <span class="metric-label">Budget Per Guest</span>
+            <strong class="metric-value" id="metric-per-guest">—</strong>
+            <span class="metric-sub" id="metric-guests-count">—</span>
+          </div>
+          <div class="card metric-card">
+            <span class="metric-label">Issues Found &amp; Fixed</span>
+            <strong class="metric-value" id="metric-issues">—</strong>
+            <span class="metric-sub" id="metric-calls-used">—</span>
+          </div>
+        </div>
+
+        <div class="tabs-shell">
+          <div class="tablist" role="tablist" aria-label="Event plan sections">
+            <button
+              type="button"
+              role="tab"
+              id="tab-schedule"
+              aria-controls="panel-schedule"
+              aria-selected="true"
+              tabindex="0"
+              class="tab-btn"
+            >
+              Schedule
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-budget"
+              aria-controls="panel-budget"
+              aria-selected="false"
+              tabindex="-1"
+              class="tab-btn"
+            >
+              Budget
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-checklist"
+              aria-controls="panel-checklist"
+              aria-selected="false"
+              tabindex="-1"
+              class="tab-btn"
+            >
+              Checklist
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-advocate"
+              aria-controls="panel-advocate"
+              aria-selected="false"
+              tabindex="-1"
+              class="tab-btn"
+            >
+              Devil's Advocate
+            </button>
+          </div>
+
+          <section
+            id="panel-schedule"
+            role="tabpanel"
+            aria-labelledby="tab-schedule"
+            tabindex="0"
+            class="card tab-panel"
+          >
+            <h3 class="panel-heading">Event Schedule Timeline</h3>
+            <ol id="schedule-timeline" class="timeline-list"></ol>
+          </section>
+
+          <section
+            id="panel-budget"
+            role="tabpanel"
+            aria-labelledby="tab-budget"
+            tabindex="0"
+            class="card tab-panel"
+            hidden
+          >
+            <h3 class="panel-heading">Budget Breakdown</h3>
+            <div id="budget-bars" class="budget-bars"></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption>
+                  Itemized INR budget split and contingency allocation
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Category</th>
+                    <th scope="col">Description</th>
+                    <th scope="col">Type</th>
+                    <th scope="col" class="num-col">Amount (INR)</th>
+                    <th scope="col" class="num-col">Share</th>
+                  </tr>
+                </thead>
+                <tbody id="budget-table-body"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section
+            id="panel-checklist"
+            role="tabpanel"
+            aria-labelledby="tab-checklist"
+            tabindex="0"
+            class="card tab-panel"
+            hidden
+          >
+            <div class="checklist-header">
+              <h3 class="panel-heading">Preparation Checklist</h3>
+              <div class="checklist-progress-wrap">
+                <span id="checklist-progress-text" class="progress-text">0 of 0 completed</span>
+                <progress id="checklist-progress-bar" max="100" value="0"></progress>
+              </div>
+            </div>
+            <div id="checklist-items" class="checklist-list"></div>
+          </section>
+
+          <section
+            id="panel-advocate"
+            role="tabpanel"
+            aria-labelledby="tab-advocate"
+            tabindex="0"
+            class="card tab-panel"
+            hidden
+          >
+            <h3 class="panel-heading">Devil's Advocate Report (Before &amp; After)</h3>
+            <div id="advocate-report-body" class="advocate-report"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>AI Event Planner — Multi-agent planning with deterministic code verification.</p>
+      </div>
+    </footer>
+  </body>
+</html>
